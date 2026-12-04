@@ -25,41 +25,66 @@ except ImportError:
 
 
 st.set_page_config(
-    page_title="Live Multi-Factor Quant Regime Forecaster",
+    page_title="Quant Regime Forecaster & Intraday Studio",
+    page_icon="📈",
     layout="wide",
 )
 
 st.markdown(
     """
     <style>
+      .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
+      }
+      .hero-banner {
+        background: linear-gradient(125deg, rgba(30, 41, 59, 0.92) 0%, rgba(49, 46, 129, 0.45) 55%, rgba(15, 23, 42, 0.95) 100%);
+        border: 1px solid rgba(139, 92, 246, 0.28);
+        border-radius: 16px;
+        padding: 18px 22px;
+        margin-bottom: 14px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      }
+      .hero-title {
+        font-size: 1.75rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: #f8fafc;
+        margin: 0;
+      }
+      .hero-sub {
+        color: #cbd5e1;
+        font-size: 0.92rem;
+        margin-top: 6px;
+      }
       div.stButton > button[kind="primary"] {
         background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
         color: #ffffff;
-        border: 1px solid rgba(167, 139, 250, 0.55);
+        border: 1px solid rgba(167, 139, 250, 0.6);
         box-shadow: 0 6px 18px rgba(109, 40, 217, 0.35);
         font-weight: 600;
         border-radius: 10px;
-        transition: all 0.18s ease;
+        transition: all 0.16s ease;
       }
       div.stButton > button[kind="primary"]:hover {
         transform: translateY(-1px);
         box-shadow: 0 8px 22px rgba(124, 58, 237, 0.48);
       }
       div.stButton > button[kind="secondary"] {
-        background: rgba(30, 41, 59, 0.65);
+        background: rgba(30, 41, 59, 0.68);
         color: #cbd5e1;
         border: 1px solid rgba(148, 163, 184, 0.22);
         border-radius: 10px;
         font-weight: 500;
-        transition: all 0.18s ease;
+        transition: all 0.16s ease;
       }
       div.stButton > button[kind="secondary"]:hover {
         border-color: rgba(139, 92, 246, 0.55);
         color: #f8fafc;
-        background: rgba(51, 65, 85, 0.75);
+        background: rgba(51, 65, 85, 0.8);
       }
       .insight-card {
-        background: linear-gradient(145deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.85));
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.9));
         border: 1px solid rgba(148, 163, 184, 0.18);
         border-left: 4px solid #8b5cf6;
         border-radius: 12px;
@@ -67,14 +92,15 @@ st.markdown(
         margin-top: 8px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
       }
-      .insight-card.pos {
-        border-left-color: #10b981;
-      }
-      .insight-card.neg {
-        border-left-color: #f43f5e;
-      }
-      .insight-card.warn {
-        border-left-color: #f59e0b;
+      .insight-card.pos { border-left-color: #10b981; }
+      .insight-card.neg { border-left-color: #f43f5e; }
+      .insight-card.warn { border-left-color: #f59e0b; }
+      .news-pill {
+        background: rgba(30, 41, 59, 0.58);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 8px;
       }
     </style>
     """,
@@ -115,6 +141,17 @@ DEFAULT_SECTOR_MAP = {
     "HINDALCO.NS": "^CNXMETAL",
     "BHARTIARTL.NS": "^NSEI",
 }
+
+PRESET_TICKERS = [
+    "DRREDDY.NS",
+    "AXISBANK.NS",
+    "HDFCBANK.NS",
+    "TCS.NS",
+    "INFY.NS",
+    "RELIANCE.NS",
+    "ICICIBANK.NS",
+    "SUNPHARMA.NS",
+]
 
 
 @st.cache_data
@@ -211,7 +248,9 @@ def simulate_regime_switching_paths(
 
 @st.cache_data(ttl=300)
 def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
-  stock_df = yf.Ticker(ticker).history(period="3y")[["Close", "Volume"]].dropna()
+  stock_df = (
+      yf.Ticker(ticker).history(period="3y")[["Close", "Volume"]].dropna()
+  )
   sec_hist = yf.Ticker(sector).history(period="3y")["Close"].dropna()
   df = (
       stock_df.rename(columns={"Close": "stock", "Volume": "volume"})
@@ -227,7 +266,9 @@ def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
 @st.cache_data(ttl=120)
 def load_weekly_intraday(ticker: str) -> pd.DataFrame:
   try:
-    intra = yf.Ticker(ticker).history(period="7d", interval="15m")[["Close"]].dropna()
+    intra = (
+        yf.Ticker(ticker).history(period="7d", interval="15m")[["Close"]].dropna()
+    )
     if intra.empty:
       return pd.DataFrame(columns=["Close"])
     idx = pd.to_datetime(intra.index)
@@ -259,8 +300,11 @@ def build_24h_day_series(
   s = day_pts.reindex(grid)
   s.iloc[0] = float(day_pts.iloc[0]) if not day_pts.empty else seed_val
   s = s.ffill().bfill().fillna(seed_val)
+  is_mkt = (grid.hour >= 9) & (
+      (grid.hour < 15) | ((grid.hour == 15) & (grid.minute <= 30))
+  )
   return pd.DataFrame(
-      {"Close": s.values, "IsMarketBar": grid.isin(day_pts.index)}, index=grid
+      {"Close": s.values, "IsMarketSession": is_mkt}, index=grid
   )
 
 
@@ -273,8 +317,11 @@ def explain_day_movement(
 ) -> tuple[str, list[str]]:
   start_p = float(day_df["Close"].iloc[0])
   end_p = float(day_df["Close"].iloc[-1])
+  high_p = float(day_df["Close"].max())
+  low_p = float(day_df["Close"].min())
   chg_abs = end_p - start_p
   chg_pct = (chg_abs / max(start_p, 1e-6)) * 100.0
+  rng_pct = ((high_p - low_p) / max(low_p, 1e-6)) * 100.0
   direction = (
       "upward"
       if chg_abs > 0.05
@@ -289,32 +336,32 @@ def explain_day_movement(
 
   if abs(vix_pct) >= 1.5:
     reasons.append(
-        f"India VIX shifted {vix_pct:+.1f}% (5D), altering volatility and stress regime weight."
+        f"India VIX moved {vix_pct:+.1f}% (5D), shifting volatility and stress regime weight."
     )
   if abs(crude_pct) >= 1.5:
     reasons.append(
-        f"WTI Crude moved {crude_pct:+.1f}% (5D), affecting cost & margin expectations."
+        f"WTI Crude moved {crude_pct:+.1f}% (5D), influencing cost & margin expectations."
     )
   if abs(usd_pct) >= 0.4:
     reasons.append(
-        f"USD/INR moved {usd_pct:+.2f}% (5D), influencing cross-border & institutional flows."
+        f"USD/INR shifted {usd_pct:+.2f}% (5D), affecting foreign/currency-sensitive flows."
     )
   if abs(sp_pct) >= 1.0:
     reasons.append(
-        f"S&P 500 shifted {sp_pct:+.1f}% (5D) alongside a {sector_beta:.2f} sector beta."
+        f"S&P 500 moved {sp_pct:+.1f}% (5D) alongside a {sector_beta:.2f} sector beta."
     )
   if abs(avg_news_sent) >= 0.12 and headlines:
     top_h = headlines[0]["title"]
     tone = "bullish" if avg_news_sent > 0 else "bearish"
     reasons.append(
-        f"Headline sentiment is {tone} ({avg_news_sent:+.2f}), led by: \"{top_h}\"."
+        f"Live news sentiment is {tone} ({avg_news_sent:+.2f}), led by: \"{top_h}\"."
     )
   if not reasons:
     reasons.append(
-        f"Routine session liquidity and sector beta ({sector_beta:.2f}) drove price action without an extreme macro shock."
+        f"Intraday range was {rng_pct:.2f}% (₹{low_p:,.2f}–₹{high_p:,.2f}), driven mainly by sector beta ({sector_beta:.2f}) and regular liquidity."
     )
 
-  summary = f"Day Net Move: **{chg_abs:+.2f} ({chg_pct:+.2f}%)** — predominantly **{direction}**."
+  summary = f"Net Move: **{chg_abs:+.2f} ({chg_pct:+.2f}%)** — predominantly **{direction}** (Range: ₹{low_p:,.2f} – ₹{high_p:,.2f})."
   return summary, reasons
 
 
@@ -523,7 +570,7 @@ def fetch_live_news_signals(ticker: str) -> tuple[float, list[dict]]:
       })
 
   avg_sent = float(np.mean([x["score"] for x in scored])) if scored else 0.0
-  return avg_sent, scored[:8]
+  return avg_sent, scored[:10]
 
 
 def fetch_live_spot(ticker: str, fallback: float) -> float:
@@ -542,6 +589,21 @@ trained_tickers = trained_bundle.get("tickers", {})
 available_tickers = sorted(
     set(DEFAULT_SECTOR_MAP.keys()) | set(trained_tickers.keys())
 )
+
+# Initialize session state cleanly
+defaults = {
+    "prev_spot": None,
+    "prev_median": None,
+    "top_graph_mode": "Last Year vs. Present",
+    "news_filter": "All",
+    "w_news": 1.0,
+    "w_macro": 1.0,
+    "w_tech": 1.0,
+    "w_shift": 0.0,
+}
+for k, v in defaults.items():
+  if k not in st.session_state:
+    st.session_state[k] = v
 
 st.sidebar.header("Model & Stream Settings")
 default_idx = (
@@ -567,32 +629,54 @@ forecast_days = st.sidebar.slider(
 )
 n_paths = st.sidebar.selectbox("Monte Carlo Paths", [1000, 2000, 3000], index=1)
 
+st.sidebar.subheader("Quick Scenario Presets")
+p1, p2, p3 = st.sidebar.columns(3)
+if p1.button("Bullish", width="stretch"):
+  st.session_state.w_news = 1.4
+  st.session_state.w_macro = 1.0
+  st.session_state.w_tech = 1.3
+  st.session_state.w_shift = 0.06
+if p2.button("Stress", width="stretch"):
+  st.session_state.w_news = 1.5
+  st.session_state.w_macro = 1.6
+  st.session_state.w_tech = 1.0
+  st.session_state.w_shift = -0.08
+if p3.button("Reset", width="stretch"):
+  st.session_state.w_news = 1.0
+  st.session_state.w_macro = 1.0
+  st.session_state.w_tech = 1.0
+  st.session_state.w_shift = 0.0
+
 st.sidebar.subheader("Signal Reaction Weights")
-news_weight = st.sidebar.slider("News Sensitivity Multiplier", 0.0, 2.5, 1.0, 0.1)
-macro_weight = st.sidebar.slider("Macro/Commodity Multiplier", 0.0, 2.5, 1.0, 0.1)
+news_weight = st.sidebar.slider(
+    "News Sensitivity Multiplier", 0.0, 2.5, key="w_news", step=0.1
+)
+macro_weight = st.sidebar.slider(
+    "Macro/Commodity Multiplier", 0.0, 2.5, key="w_macro", step=0.1
+)
 tech_fund_weight = st.sidebar.slider(
-    "Fundamental & Tech Weight", 0.0, 2.5, 1.0, 0.1
+    "Fundamental & Tech Weight", 0.0, 2.5, key="w_tech", step=0.1
 )
 manual_drift_shift = st.sidebar.slider(
-    "Manual Drift Override (ann.)", -0.20, 0.20, 0.00, 0.01
+    "Manual Drift Override (ann.)", -0.20, 0.20, key="w_shift", step=0.01
 )
 
-st.title("Past vs. Present Deviation & Forward Regime Forecaster")
 badge_txt = (
-    f"Calibrated Model ({len(trained_tickers)} stocks trained)"
+    f"Calibrated ({len(trained_tickers)} stocks)"
     if is_calibrated
-    else "Live Dynamic Fallback Calibration"
+    else "Live Dynamic Calibration"
 )
-st.caption(
-    f"Equity: **{ticker}** | Benchmark: **{sector}** | Mode: **{badge_txt}**"
+st.markdown(
+    f"""
+    <div class="hero-banner">
+      <div class="hero-title">Past vs. Present Deviation &amp; Forward Regime Studio</div>
+      <div class="hero-sub">
+        Active Ticker: <b>{ticker}</b> &nbsp;•&nbsp; Benchmark: <b>{sector}</b> &nbsp;•&nbsp; Model: <b>{badge_txt}</b>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
-
-if "prev_spot" not in st.session_state:
-  st.session_state.prev_spot = None
-if "prev_median" not in st.session_state:
-  st.session_state.prev_median = None
-if "top_graph_mode" not in st.session_state:
-  st.session_state.top_graph_mode = "Last Year vs. Present"
 
 
 @st.fragment(run_every=f"{refresh_sec}s")
@@ -782,7 +866,7 @@ def live_forecast_panel():
   b1, b2, b3 = st.columns(3)
   if b1.button(
       "Real Life Data Only",
-      use_container_width=True,
+      width="stretch",
       type="primary"
       if st.session_state.top_graph_mode == "Real Life Data Only"
       else "secondary",
@@ -790,7 +874,7 @@ def live_forecast_panel():
     st.session_state.top_graph_mode = "Real Life Data Only"
   if b2.button(
       "Last Year vs. Present",
-      use_container_width=True,
+      width="stretch",
       type="primary"
       if st.session_state.top_graph_mode == "Last Year vs. Present"
       else "secondary",
@@ -798,7 +882,7 @@ def live_forecast_panel():
     st.session_state.top_graph_mode = "Last Year vs. Present"
   if b3.button(
       "Next Year Forecast",
-      use_container_width=True,
+      width="stretch",
       type="primary"
       if st.session_state.top_graph_mode == "Next Year Forecast"
       else "secondary",
@@ -900,7 +984,6 @@ def live_forecast_panel():
     )
     x_title = f"Recent Price -> {forecast_days}-Day Forward Forecast"
 
-  # Horizontal Spot Line + Spot Anchor Marker
   fig.add_hline(
       y=spot,
       line=dict(color="#34d399", width=1.4, dash="dash"),
@@ -992,10 +1075,16 @@ def live_forecast_panel():
     outlook_label = (
         "Positive / Bullish Projection"
         if next_yr_pct >= 3.0
-        else ("Negative / Bearish Projection" if next_yr_pct <= -3.0 else "Neutral / Sideways Projection")
+        else (
+            "Negative / Bearish Projection"
+            if next_yr_pct <= -3.0
+            else "Neutral / Sideways Projection"
+        )
     )
     card_cls = (
-        "pos" if next_yr_pct >= 3.0 else ("neg" if next_yr_pct <= -3.0 else "warn")
+        "pos"
+        if next_yr_pct >= 3.0
+        else ("neg" if next_yr_pct <= -3.0 else "warn")
     )
     drivers_txt = (
         f"Base normal drift is <b>{base_norm_mu:+.1%}</b> vs. stress drift <b>{base_stress_mu:+.1%}</b> "
@@ -1127,7 +1216,7 @@ def live_forecast_panel():
         " polling."
     )
 
-  # Bottom 3-Column Signals & News Panel
+  # Bottom 3-Column Signals, News & Quick Peer Snapshot
   st.markdown("---")
   col_left, col_mid, col_right = st.columns([1.0, 1.1, 1.5])
 
@@ -1168,7 +1257,7 @@ def live_forecast_panel():
             ),
         },
     ]
-    st.dataframe(pd.DataFrame(ft_rows), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(ft_rows), hide_index=True, width="stretch")
 
   with col_mid:
     st.subheader("Macro & Commodities (5D)")
@@ -1194,25 +1283,78 @@ def live_forecast_panel():
           "Level": lvl,
           "5D Move": f"{item['pct_5d']:+.2f}%",
       })
-    st.dataframe(
-        pd.DataFrame(macro_rows), hide_index=True, use_container_width=True
-    )
+    st.dataframe(pd.DataFrame(macro_rows), hide_index=True, width="stretch")
 
   with col_right:
     st.subheader(f"Live News & Event Feed ({ticker})")
-    if not headlines:
-      st.info("No recent headlines returned right now; using neutral news prior.")
+    news_filter = st.radio(
+        "Filter Headlines",
+        ["All", "Bullish", "Bearish"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+    filtered_news = []
+    for h in headlines:
+      if news_filter == "Bullish" and h["score"] < 0.15:
+        continue
+      if news_filter == "Bearish" and h["score"] > -0.15:
+        continue
+      filtered_news.append(h)
+
+    if not filtered_news:
+      st.info("No headlines match this filter right now.")
     else:
-      for item in headlines[:7]:
+      for item in filtered_news[:6]:
         s = item["score"]
         tag = (
             "🟢 BULLISH"
             if s >= 0.15
             else ("🔴 BEARISH" if s <= -0.15 else "⚪ NEUTRAL")
         )
-        st.markdown(
-            f"**{tag} (`{s:+.2f}`)** — {item['title']} *({item['source']})*"
+        title_html = (
+            f'<a href="{item["link"]}" target="_blank" style="color:#f8fafc; text-decoration:none; font-weight:600;">{item["title"]}</a>'
+            if item.get("link")
+            else f'<span style="color:#f8fafc; font-weight:600;">{item["title"]}</span>'
         )
+        st.markdown(
+            f"""
+            <div class="news-pill">
+              <div style="font-size:0.78rem; color:#94a3b8; margin-bottom:3px;">
+                <b>{tag}</b> &nbsp;•&nbsp; Score: <code>{s:+.2f}</code> &nbsp;•&nbsp; {item['source']}
+              </div>
+              <div style="font-size:0.88rem; line-height:1.35;">{title_html}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+  # Interactive Watchlist Quick-Compare Strip
+  with st.expander("Quick Watchlist Comparison (Spot & 1Y Historical Return)", expanded=False):
+    wl_rows = []
+    for sym in PRESET_TICKERS:
+      try:
+        s_df = yf.Ticker(sym).history(period="1y")["Close"].dropna()
+        if len(s_df) >= 2:
+          last_p = float(s_df.iloc[-1])
+          ret_1y = ((last_p / float(s_df.iloc[0])) - 1.0) * 100.0
+          wl_rows.append({
+              "Ticker": sym,
+              "Sector": DEFAULT_SECTOR_MAP.get(sym, "^NSEI"),
+              "Spot (₹)": round(last_p, 2),
+              "1Y Return (%)": round(ret_1y, 2),
+          })
+      except Exception:
+        pass
+    if wl_rows:
+      st.dataframe(
+          pd.DataFrame(wl_rows),
+          hide_index=True,
+          width="stretch",
+          column_config={
+              "Spot (₹)": st.column_config.NumberColumn(format="₹%.2f"),
+              "1Y Return (%)": st.column_config.NumberColumn(format="%+.2f%%"),
+          },
+      )
 
   st.caption(
       f"Last synced & simulated at {time.strftime('%Y-%m-%d %H:%M:%S')}"
