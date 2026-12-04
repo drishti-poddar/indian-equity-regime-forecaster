@@ -29,6 +29,58 @@ st.set_page_config(
     layout="wide",
 )
 
+st.markdown(
+    """
+    <style>
+      div.stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+        color: #ffffff;
+        border: 1px solid rgba(167, 139, 250, 0.55);
+        box-shadow: 0 6px 18px rgba(109, 40, 217, 0.35);
+        font-weight: 600;
+        border-radius: 10px;
+        transition: all 0.18s ease;
+      }
+      div.stButton > button[kind="primary"]:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 8px 22px rgba(124, 58, 237, 0.48);
+      }
+      div.stButton > button[kind="secondary"] {
+        background: rgba(30, 41, 59, 0.65);
+        color: #cbd5e1;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 10px;
+        font-weight: 500;
+        transition: all 0.18s ease;
+      }
+      div.stButton > button[kind="secondary"]:hover {
+        border-color: rgba(139, 92, 246, 0.55);
+        color: #f8fafc;
+        background: rgba(51, 65, 85, 0.75);
+      }
+      .insight-card {
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.85));
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-left: 4px solid #8b5cf6;
+        border-radius: 12px;
+        padding: 14px 18px;
+        margin-top: 8px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      }
+      .insight-card.pos {
+        border-left-color: #10b981;
+      }
+      .insight-card.neg {
+        border-left-color: #f43f5e;
+      }
+      .insight-card.warn {
+        border-left-color: #f59e0b;
+      }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 DEFAULT_SECTOR_MAP = {
     "LEMONTREE.NS": "^NSEI",
     "INDHOTEL.NS": "^NSEI",
@@ -174,7 +226,6 @@ def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
 
 @st.cache_data(ttl=120)
 def load_weekly_intraday(ticker: str) -> pd.DataFrame:
-  """Loads 7 days of 15m bars converted to Asia/Kolkata time (naive)."""
   try:
     intra = yf.Ticker(ticker).history(period="7d", interval="15m")[["Close"]].dropna()
     if intra.empty:
@@ -190,22 +241,27 @@ def load_weekly_intraday(ticker: str) -> pd.DataFrame:
     return pd.DataFrame(columns=["Close"])
 
 
-def build_24h_day_series(intra_df: pd.DataFrame, day_str: str, fallback_price: float) -> pd.DataFrame:
-  """Builds a continuous 24-hour (00:00 to 23:45) 15-minute series for a selected day."""
+def build_24h_day_series(
+    intra_df: pd.DataFrame, day_str: str, fallback_price: float
+) -> pd.DataFrame:
   day_start = pd.Timestamp(f"{day_str} 00:00:00")
   day_end = pd.Timestamp(f"{day_str} 23:45:00")
   grid = pd.date_range(start=day_start, end=day_end, freq="15min")
 
   day_pts = intra_df[intra_df.index.strftime("%Y-%m-%d") == day_str]["Close"]
   prior_pts = intra_df[intra_df.index < day_start]["Close"]
-  seed_val = float(prior_pts.iloc[-1]) if not prior_pts.empty else (
-      float(day_pts.iloc[0]) if not day_pts.empty else fallback_price
+  seed_val = (
+      float(prior_pts.iloc[-1])
+      if not prior_pts.empty
+      else (float(day_pts.iloc[0]) if not day_pts.empty else fallback_price)
   )
 
   s = day_pts.reindex(grid)
   s.iloc[0] = float(day_pts.iloc[0]) if not day_pts.empty else seed_val
   s = s.ffill().bfill().fillna(seed_val)
-  return pd.DataFrame({"Close": s.values, "IsMarketBar": grid.isin(day_pts.index)}, index=grid)
+  return pd.DataFrame(
+      {"Close": s.values, "IsMarketBar": grid.isin(day_pts.index)}, index=grid
+  )
 
 
 def explain_day_movement(
@@ -215,12 +271,15 @@ def explain_day_movement(
     headlines: list[dict],
     sector_beta: float,
 ) -> tuple[str, list[str]]:
-  """Summarizes why the stock moved up or down across the selected day."""
   start_p = float(day_df["Close"].iloc[0])
   end_p = float(day_df["Close"].iloc[-1])
   chg_abs = end_p - start_p
   chg_pct = (chg_abs / max(start_p, 1e-6)) * 100.0
-  direction = "upward" if chg_abs > 0.05 else ("downward" if chg_abs < -0.05 else "flat/sideways")
+  direction = (
+      "upward"
+      if chg_abs > 0.05
+      else ("downward" if chg_abs < -0.05 else "flat/sideways")
+  )
 
   reasons = []
   vix_pct = macro["vix"]["pct_5d"]
@@ -230,29 +289,29 @@ def explain_day_movement(
 
   if abs(vix_pct) >= 1.5:
     reasons.append(
-        f"India VIX moved {vix_pct:+.1f}% over 5D, shifting risk appetite and stress probability."
+        f"India VIX shifted {vix_pct:+.1f}% (5D), altering volatility and stress regime weight."
     )
   if abs(crude_pct) >= 1.5:
     reasons.append(
-        f"WTI Crude moved {crude_pct:+.1f}% over 5D, affecting energy/input cost expectations."
+        f"WTI Crude moved {crude_pct:+.1f}% (5D), affecting cost & margin expectations."
     )
   if abs(usd_pct) >= 0.4:
     reasons.append(
-        f"USD/INR shifted {usd_pct:+.2f}% over 5D, impacting currency-sensitive flows."
+        f"USD/INR moved {usd_pct:+.2f}% (5D), influencing cross-border & institutional flows."
     )
   if abs(sp_pct) >= 1.0:
     reasons.append(
-        f"S&P 500 moved {sp_pct:+.1f}% over 5D alongside a {sector_beta:.2f} sector beta."
+        f"S&P 500 shifted {sp_pct:+.1f}% (5D) alongside a {sector_beta:.2f} sector beta."
     )
   if abs(avg_news_sent) >= 0.12 and headlines:
     top_h = headlines[0]["title"]
     tone = "bullish" if avg_news_sent > 0 else "bearish"
     reasons.append(
-        f"Live news sentiment is {tone} ({avg_news_sent:+.2f}), led by: \"{top_h}\"."
+        f"Headline sentiment is {tone} ({avg_news_sent:+.2f}), led by: \"{top_h}\"."
     )
   if not reasons:
     reasons.append(
-        f"No extreme macro or headline shock dominated; price action reflected routine intraday liquidity and sector beta ({sector_beta:.2f})."
+        f"Routine session liquidity and sector beta ({sector_beta:.2f}) drove price action without an extreme macro shock."
     )
 
   summary = f"Day Net Move: **{chg_abs:+.2f} ({chg_pct:+.2f}%)** — predominantly **{direction}**."
@@ -278,6 +337,15 @@ def compute_past_2025_to_2026_audit(
   vol_pre = float(pre["stock_ret"].std() * np.sqrt(252))
   sec_mu_pre = float(pre["sec_ret"].mean() * 252) * 0.5
   sec_vol_pre = float(pre["sec_ret"].std() * np.sqrt(252))
+
+  realized_sec_ret = (
+      float(post["sector"].iloc[-1] / max(sec0_past, 1e-6) - 1.0) * 100.0
+      if not post.empty
+      else 0.0
+  )
+  realized_stock_ret = (
+      float(current_spot / max(s0_past, 1e-6) - 1.0) * 100.0
+  )
 
   norm_mu = float(cal.get("normal_mu_ann", 0.11))
   norm_vol = float(cal.get("normal_vol_ann", vol_pre * 0.85))
@@ -314,7 +382,9 @@ def compute_past_2025_to_2026_audit(
 
   dev_abs = current_spot - past_target_med
   dev_pct = (dev_abs / max(past_target_med, 1e-6)) * 100.0
-  in_cone = (past_target_p10 <= current_spot) and (current_spot <= past_target_p90)
+  in_cone = (past_target_p10 <= current_spot) and (
+      current_spot <= past_target_p90
+  )
 
   future_dates = pd.bdate_range(start=as_of_dt, periods=len(p50))
   return {
@@ -326,6 +396,11 @@ def compute_past_2025_to_2026_audit(
       "dev_abs": dev_abs,
       "dev_pct": dev_pct,
       "in_cone": in_cone,
+      "realized_stock_ret": realized_stock_ret,
+      "realized_sec_ret": realized_sec_ret,
+      "norm_mu": norm_mu,
+      "beta": beta,
+      "p_stress0": p_stress0,
       "dates": future_dates,
       "p10": p10,
       "p50": p50,
@@ -643,6 +718,7 @@ def live_forecast_panel():
 
   p10, p25, p50, p75, p90 = np.percentile(fwd_paths, [10, 25, 50, 75, 90], axis=0)
   med_next_yr = float(p50[-1])
+  next_yr_pct = ((med_next_yr - spot) / max(spot, 1e-6)) * 100.0
 
   audit = compute_past_2025_to_2026_audit(
       clean, cal, spot, cutoff_date="2025-12-04"
@@ -682,7 +758,7 @@ def live_forecast_panel():
   c4.metric(
       f"Next Year ({forecast_days}d)",
       f"₹{med_next_yr:,.2f}",
-      f"{med_delta:+.2f}",
+      f"{next_yr_pct:+.1f}% ({med_delta:+.2f})",
   )
   c5.markdown(
       f"""
@@ -701,7 +777,7 @@ def live_forecast_panel():
       f"News: {avg_news_sent:+.2f}",
   )
 
-  # 3 Mode Buttons for Top Graph
+  # Styled 3-Button Selector for Top Graph
   st.markdown("#### Top Chart View")
   b1, b2, b3 = st.columns(3)
   if b1.button(
@@ -746,17 +822,6 @@ def live_forecast_panel():
             name="Actual Price",
         )
     )
-    fig.add_trace(
-        go.Scatter(
-            x=[last_hist_dt],
-            y=[spot],
-            mode="markers",
-            marker=dict(
-                color="#34d399", size=10, line=dict(color="#064e3b", width=2)
-            ),
-            name=f"Live Spot (₹{spot:,.2f})",
-        )
-    )
     x_title = "Historical Trading Dates (Real Life Price Action)"
 
   elif mode == "Last Year vs. Present":
@@ -788,17 +853,6 @@ def live_forecast_panel():
             mode="lines",
             line=dict(color="#38bdf8", width=2.4),
             name="Actual Price Till Present",
-        )
-    )
-    fig.add_trace(
-        go.Scatter(
-            x=[last_hist_dt],
-            y=[spot],
-            mode="markers",
-            marker=dict(
-                color="#34d399", size=10, line=dict(color="#064e3b", width=2)
-            ),
-            name=f"Current Spot (₹{spot:,.2f})",
         )
     )
     x_title = "Last Year Prediction (Dec 2025) vs. Actual Movement Till Present"
@@ -844,18 +898,27 @@ def live_forecast_panel():
             name="Recent Actual Price",
         )
     )
-    fig.add_trace(
-        go.Scatter(
-            x=[last_hist_dt],
-            y=[spot],
-            mode="markers",
-            marker=dict(
-                color="#34d399", size=10, line=dict(color="#064e3b", width=2)
-            ),
-            name=f"Starting Spot (₹{spot:,.2f})",
-        )
-    )
     x_title = f"Recent Price -> {forecast_days}-Day Forward Forecast"
+
+  # Horizontal Spot Line + Spot Anchor Marker
+  fig.add_hline(
+      y=spot,
+      line=dict(color="#34d399", width=1.4, dash="dash"),
+      annotation_text=f"Spot: ₹{spot:,.2f}",
+      annotation_position="top left",
+      annotation_font=dict(color="#34d399", size=11),
+  )
+  fig.add_trace(
+      go.Scatter(
+          x=[last_hist_dt],
+          y=[spot],
+          mode="markers",
+          marker=dict(
+              color="#34d399", size=10, line=dict(color="#064e3b", width=2)
+          ),
+          name=f"Spot (₹{spot:,.2f})",
+      )
+  )
 
   fig.update_layout(
       height=430,
@@ -888,13 +951,82 @@ def live_forecast_panel():
   )
   st.plotly_chart(fig, width="stretch")
 
+  # Below-Graph Explanation for Forecast Views
+  if mode == "Last Year vs. Present" and audit is not None:
+    abs_dev = abs(audit["dev_pct"])
+    if audit["in_cone"] and abs_dev <= 8.0:
+      verdict = "Accurate Prediction"
+      card_cls = "pos"
+    elif audit["dev_pct"] > 8.0:
+      verdict = "Outperformed Past Target"
+      card_cls = "pos"
+    elif audit["dev_pct"] < -8.0:
+      verdict = "Underperformed Past Target (Miss)"
+      card_cls = "neg"
+    else:
+      verdict = "Mildly Deviated Within Cone"
+      card_cls = "warn"
+
+    cone_status = (
+        "inside the 80% uncertainty cone"
+        if audit["in_cone"]
+        else "outside the 80% uncertainty cone"
+    )
+    st.markdown(
+        f"""
+        <div class="insight-card {card_cls}">
+          <div style="font-size:1.02rem; font-weight:700; margin-bottom:6px;">
+            Dec 2025 -> Present Audit: {verdict} ({audit['dev_pct']:+.1f}% vs. ₹{audit['past_target_med']:,.2f} target)
+          </div>
+          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">
+            Actual spot (<b>₹{spot:,.2f}</b>) finished <b>{cone_status}</b> (10th–90th: ₹{audit['past_target_p10']:,.0f} – ₹{audit['past_target_p90']:,.0f}).
+            Over the window, {ticker} returned <b>{audit['realized_stock_ret']:+.1f}%</b> while its benchmark ({sector}) moved <b>{audit['realized_sec_ret']:+.1f}%</b>
+            against a pre-period normal drift of <b>{audit['norm_mu']:+.1%}</b>, sector beta of <b>{audit['beta']:.2f}</b>, and initial stress probability of <b>{audit['p_stress0']:.0%}</b>.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+  elif mode == "Next Year Forecast":
+    outlook_label = (
+        "Positive / Bullish Projection"
+        if next_yr_pct >= 3.0
+        else ("Negative / Bearish Projection" if next_yr_pct <= -3.0 else "Neutral / Sideways Projection")
+    )
+    card_cls = (
+        "pos" if next_yr_pct >= 3.0 else ("neg" if next_yr_pct <= -3.0 else "warn")
+    )
+    drivers_txt = (
+        f"Base normal drift is <b>{base_norm_mu:+.1%}</b> vs. stress drift <b>{base_stress_mu:+.1%}</b> "
+        f"with reactive stress probability at <b>{stress_prob_init:.1%}</b>. "
+        f"Combined signal adjustment is <b>{total_drift_adj:+.1%}</b> "
+        f"(Macro/Commodity: <b>{macro_drift_impact:+.1%}</b>, News sentiment <b>{avg_news_sent:+.2f}</b> -> <b>{news_drift_impact:+.1%}</b>, "
+        f"Fundamentals & 14D RSI/200-DMA: <b>{fund_tech_impact:+.1%}</b>, Manual override: <b>{manual_drift_shift:+.1%}</b>)."
+    )
+    st.markdown(
+        f"""
+        <div class="insight-card {card_cls}">
+          <div style="font-size:1.02rem; font-weight:700; margin-bottom:6px;">
+            Next Year Outlook ({forecast_days}d): {outlook_label} ({next_yr_pct:+.1f}% to ₹{med_next_yr:,.2f})
+          </div>
+          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">
+            {drivers_txt}
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
   # Bottom Graph: Full Week Movement + Zoom Into a Specific 24-Hour Day + Movement Drivers
   st.markdown("---")
   st.subheader(f"Weekly Movement & 24-Hour Day Inspector ({ticker})")
 
   intra = load_weekly_intraday(ticker)
   if not intra.empty:
-    available_days = sorted(intra.index.strftime("%Y-%m-%d").unique(), reverse=True)
+    available_days = sorted(
+        intra.index.strftime("%Y-%m-%d").unique(), reverse=True
+    )
     zoom_options = ["Full Week (All Days)"] + available_days
     zoom_choice = st.selectbox(
         "Zoom Scope (Select a day for full 24h view + movement drivers)",
@@ -926,7 +1058,10 @@ def live_forecast_panel():
           font=dict(color="#e5e7eb", size=11),
           margin=dict(l=15, r=15, t=25, b=15),
           xaxis=dict(
-              title="Full Week Timeline (Pick a single day above to zoom into 24 hours)",
+              title=(
+                  "Full Week Timeline (Pick a single day above to zoom into 24"
+                  " hours)"
+              ),
               showgrid=True,
               gridcolor="rgba(148, 163, 184, 0.12)",
           ),
@@ -963,7 +1098,9 @@ def live_forecast_panel():
           font=dict(color="#e5e7eb", size=11),
           margin=dict(l=15, r=15, t=25, b=15),
           xaxis=dict(
-              title=f"Full 24-Hour Window on {zoom_choice} (00:00 – 23:45 IST)",
+              title=(
+                  f"Full 24-Hour Window on {zoom_choice} (00:00 – 23:45 IST)"
+              ),
               tickformat="%H:%M",
               showgrid=True,
               gridcolor="rgba(148, 163, 184, 0.12)",
@@ -985,7 +1122,10 @@ def live_forecast_panel():
       for r in reason_bullets:
         st.markdown(f"* {r}")
   else:
-    st.info("Intraday series is temporarily unavailable; check back during market polling.")
+    st.info(
+        "Intraday series is temporarily unavailable; check back during market"
+        " polling."
+    )
 
   # Bottom 3-Column Signals & News Panel
   st.markdown("---")
