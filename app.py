@@ -1,8 +1,12 @@
+import json
+from pathlib import Path
 import time
+import feedparser
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 import yfinance as yf
 
 try:
@@ -21,19 +25,82 @@ except ImportError:
 
 
 st.set_page_config(
-    page_title="Live Quant Regime Forecaster",
+    page_title="Live Quant Regime & News Forecaster",
     layout="wide",
 )
 
-SECTOR_MAP = {
+DEFAULT_SECTOR_MAP = {
+    "LEMONTREE.NS": "^NSEI",
+    "INDHOTEL.NS": "^NSEI",
+    "IRCTC.NS": "^NSEI",
     "TCS.NS": "^CNXIT",
     "INFY.NS": "^CNXIT",
     "WIPRO.NS": "^CNXIT",
-    "SUNPHARMA.NS": "^CNXPHARMA",
-    "M&M.NS": "^CNXAUTO",
+    "HCLTECH.NS": "^CNXIT",
+    "TECHM.NS": "^CNXIT",
     "HDFCBANK.NS": "^NSEBANK",
+    "ICICIBANK.NS": "^NSEBANK",
+    "SBIN.NS": "^NSEBANK",
+    "AXISBANK.NS": "^NSEBANK",
+    "KOTAKBANK.NS": "^NSEBANK",
+    "M&M.NS": "^CNXAUTO",
+    "MARUTI.NS": "^CNXAUTO",
+    "EICHERMOT.NS": "^CNXAUTO",
+    "HEROMOTOCO.NS": "^CNXAUTO",
+    "SUNPHARMA.NS": "^CNXPHARMA",
+    "CIPLA.NS": "^CNXPHARMA",
+    "DRREDDY.NS": "^CNXPHARMA",
+    "APOLLOHOSP.NS": "^CNXPHARMA",
+    "HINDUNILVR.NS": "^CNXFMCG",
+    "ITC.NS": "^CNXFMCG",
+    "NESTLEIND.NS": "^CNXFMCG",
+    "TITAN.NS": "^NSEI",
     "RELIANCE.NS": "^NSEI",
+    "NTPC.NS": "^NSEI",
+    "POWERGRID.NS": "^NSEI",
+    "TATASTEEL.NS": "^CNXMETAL",
+    "JSWSTEEL.NS": "^CNXMETAL",
+    "HINDALCO.NS": "^CNXMETAL",
+    "BHARTIARTL.NS": "^NSEI",
 }
+
+
+@st.cache_data
+def load_trained_params(path: str = "calibrated_params.json") -> dict:
+  p = Path(path)
+  if p.exists():
+    try:
+      return json.loads(p.read_text())
+    except Exception:
+      pass
+  return {"tickers": {}}
+
+
+@st.cache_resource
+def get_sentiment_analyzer() -> SentimentIntensityAnalyzer:
+  sa = SentimentIntensityAnalyzer()
+  sa.lexicon.update({
+      "downgrade": -2.6,
+      "sebi": -1.5,
+      "penalty": -2.5,
+      "raid": -3.0,
+      "margin pressure": -2.2,
+      "attrition": -1.6,
+      "guidance cut": -3.0,
+      "slump": -2.4,
+      "plunge": -2.8,
+      "default": -2.8,
+      "order win": 2.5,
+      "upgrade": 2.4,
+      "buyback": 2.1,
+      "dividend": 1.6,
+      "beat estimates": 2.6,
+      "expansion": 1.8,
+      "occupancy": 1.4,
+      "surge": 2.2,
+      "rally": 2.1,
+  })
+  return sa
 
 
 def simulate_regime_switching_sector_paths(
@@ -45,8 +112,8 @@ def simulate_regime_switching_sector_paths(
     stress_mu: float,
     stress_vol: float,
     stress_prob_init: float = 0.20,
-    p_stay_normal: float = 0.97,
-    p_stay_stress: float = 0.90,
+    p_stay_normal: float = 0.95,
+    p_stay_stress: float = 0.85,
     dt: float = 1 / 252,
     seed: int = 42,
 ) -> np.ndarray:
@@ -96,6 +163,75 @@ def load_calibration_data(ticker: str, sector: str) -> pd.DataFrame:
   return df.dropna()
 
 
+@st.cache_data(ttl=120)
+def fetch_live_macro_signals() -> dict:
+  macro_syms = {
+      "vix": "^INDIAVIX",
+      "usdinr": "INR=X",
+      "crude": "CL=F",
+      "us10y": "^TNX",
+  }
+  out = {}
+  for key, sym in macro_syms.items():
+    try:
+      hist = yf.Ticker(sym).history(period="1mo")["Close"].dropna()
+      latest = float(hist.iloc[-1])
+      prev = float(hist.iloc[-6]) if len(hist) >= 6 else float(hist.iloc[0])
+      if key == "vix":
+        chg = (latest - prev) / 100.0
+        pct_5d = ((latest / prev) - 1.0) * 100.0
+      else:
+        chg = float(np.log(latest / prev))
+        pct_5d = ((latest / prev) - 1.0) * 100.0
+      out[key] = {"level": latest, "chg_5d": chg, "pct_5d": pct_5d}
+    except Exception:
+      out[key] = {"level": np.nan, "chg_5d": 0.0, "pct_5d": 0.0}
+  return out
+
+
+@st.cache_data(ttl=120)
+def fetch_live_news_signals(ticker: str) -> tuple[float, list[dict]]:
+  sa = get_sentiment_analyzer()
+  clean_name = ticker.replace(".NS", "")
+  headlines = []
+
+  try:
+    for item in yf.Ticker(ticker).news[:10]:
+      title = item.get("title") or item.get("content", {}).get("title", "")
+      link = item.get("link") or item.get("content", {}).get("canonicalUrl", {}).get("url", "")
+      if title:
+        headlines.append((title.strip(), link, "Yahoo Finance"))
+  except Exception:
+    pass
+
+  try:
+    rss_url = (
+        f"https://news.google.com/rss/search?q={clean_name}+NSE+stock&hl=en-IN&gl=IN&ceid=IN:en"
+    )
+    feed = feedparser.parse(rss_url)
+    for entry in feed.entries[:10]:
+      headlines.append((entry.title.strip(), getattr(entry, "link", ""), "Google News"))
+  except Exception:
+    pass
+
+  seen = set()
+  scored = []
+  for title, link, source in headlines:
+    key = title.lower()
+    if key not in seen:
+      seen.add(key)
+      score = float(sa.polarity_scores(title)["compound"])
+      scored.append({
+          "title": title,
+          "score": score,
+          "source": source,
+          "link": link,
+      })
+
+  avg_sent = float(np.mean([x["score"] for x in scored])) if scored else 0.0
+  return avg_sent, scored[:8]
+
+
 def fetch_live_spot(ticker: str, fallback: float) -> float:
   try:
     info = yf.Ticker(ticker).fast_info
@@ -107,15 +243,29 @@ def fetch_live_spot(ticker: str, fallback: float) -> float:
   return fallback
 
 
+trained_bundle = load_trained_params()
+trained_tickers = trained_bundle.get("tickers", {})
+available_tickers = sorted(
+    set(DEFAULT_SECTOR_MAP.keys()) | set(trained_tickers.keys())
+)
+
 st.sidebar.header("Model & Stream Settings")
+default_idx = (
+    available_tickers.index("LEMONTREE.NS")
+    if "LEMONTREE.NS" in available_tickers
+    else 0
+)
 selected_ticker = st.sidebar.selectbox(
-    "Select Equity Ticker", list(SECTOR_MAP.keys()), index=0
+    "Select Equity Ticker", available_tickers, index=default_idx
 )
 custom_ticker = st.sidebar.text_input("Or Enter Custom NSE Ticker", "")
 ticker = (
     custom_ticker.strip().upper() if custom_ticker.strip() else selected_ticker
 )
-sector = SECTOR_MAP.get(ticker, "^NSEI")
+
+cal = trained_tickers.get(ticker, {})
+sector = cal.get("sector") or DEFAULT_SECTOR_MAP.get(ticker, "^NSEI")
+is_calibrated = bool(cal)
 
 refresh_sec = st.sidebar.slider("Live Poll Interval (seconds)", 5, 60, 15)
 forecast_days = st.sidebar.slider(
@@ -123,21 +273,21 @@ forecast_days = st.sidebar.slider(
 )
 n_paths = st.sidebar.selectbox("Monte Carlo Paths", [1000, 2000, 3000], index=1)
 
-st.sidebar.subheader("Regime Parameters")
-normal_mu = st.sidebar.slider(
-    "Normal Regime Drift (mu)", -0.10, 0.25, 0.11, 0.01
-)
-stress_mu = st.sidebar.slider(
-    "Stress Regime Drift (mu)", -0.40, 0.00, -0.12, 0.01
-)
-stress_vol_mult = st.sidebar.slider(
-    "Stress Volatility Multiplier", 1.1, 2.0, 1.35, 0.05
+st.sidebar.subheader("Signal Reaction Weights")
+news_weight = st.sidebar.slider("News Sensitivity Multiplier", 0.0, 2.5, 1.0, 0.1)
+macro_weight = st.sidebar.slider("Macro Sensitivity Multiplier", 0.0, 2.5, 1.0, 0.1)
+manual_drift_shift = st.sidebar.slider(
+    "Manual Drift Override (ann.)", -0.20, 0.20, 0.00, 0.01
 )
 
-st.title("Real-Time Regime-Switching & Sector Quant Forecaster")
+st.title("Real-Time News, Macro & Regime-Switching Forecaster")
+badge_txt = (
+    f"Calibrated Model ({len(trained_tickers)} stocks trained)"
+    if is_calibrated
+    else "Live Dynamic Fallback Calibration"
+)
 st.caption(
-    f"Live Stochastic Workbench | Equity: **{ticker}** | Benchmark:"
-    f" **{sector}**"
+    f"Equity: **{ticker}** | Benchmark: **{sector}** | Mode: **{badge_txt}**"
 )
 
 if "prev_spot" not in st.session_state:
@@ -156,12 +306,62 @@ def live_forecast_panel():
   vol_1y = float(clean["stock_ret"].std() * np.sqrt(252))
   vol_10d = float(clean["stock_ret"].tail(10).std() * np.sqrt(252))
   vol_ratio = vol_10d / max(vol_1y, 1e-6)
-  stress_prob_init = float(
-      np.clip(0.15 + max(vol_ratio - 1.0, 0.0) * 0.8, 0.15, 0.85)
+
+  # Base parameters from trained model (or live fallback)
+  base_norm_mu = float(cal.get("normal_mu_ann", 0.11))
+  base_norm_vol = float(cal.get("normal_vol_ann", vol_1y * 0.85))
+  base_stress_mu = float(cal.get("stress_mu_ann", -0.14))
+  base_stress_vol = float(
+      max(cal.get("stress_vol_ann", vol_1y * 1.35), vol_10d * 1.10)
+  )
+  p_stay_normal = float(cal.get("p_stay_normal", 0.95))
+  p_stay_stress = float(cal.get("p_stay_stress", 0.85))
+  sector_beta = float(
+      cal.get(
+          "sector_beta",
+          np.cov(clean["stock_ret"], clean["sec_ret"])[0, 1]
+          / np.cov(clean["stock_ret"], clean["sec_ret"])[1, 1],
+      )
   )
 
-  cov = np.cov(clean["stock_ret"], clean["sec_ret"])
-  sector_beta = float(cov[0, 1] / cov[1, 1])
+  # Live Macro & News Signals
+  macro = fetch_live_macro_signals()
+  avg_news_sent, headlines = fetch_live_news_signals(ticker)
+
+  macro_betas = cal.get(
+      "macro_betas",
+      {"vix_chg": -0.15, "usdinr_ret": -0.10, "crude_ret": -0.05, "us10y_ret": -0.05},
+  )
+  macro_drift_impact = macro_weight * (
+      macro_betas.get("vix_chg", 0.0) * macro["vix"]["chg_5d"] * 12.0
+      + macro_betas.get("usdinr_ret", 0.0) * macro["usdinr"]["chg_5d"] * 12.0
+      + macro_betas.get("crude_ret", 0.0) * macro["crude"]["chg_5d"] * 12.0
+      + macro_betas.get("us10y_ret", 0.0) * macro["us10y"]["chg_5d"] * 12.0
+  )
+
+  news_sens = float(cal.get("news_drift_sensitivity", 0.10))
+  news_drift_impact = news_weight * news_sens * avg_news_sent
+
+  total_drift_adj = float(
+      np.clip(macro_drift_impact + news_drift_impact + manual_drift_shift, -0.35, 0.35)
+  )
+  adj_norm_mu = base_norm_mu + total_drift_adj
+  adj_stress_mu = base_stress_mu + total_drift_adj * 0.75
+
+  # Dynamic stress probability driven by VIX, Vol Ratio, and negative news
+  vix_level = macro["vix"]["level"]
+  vix_stress_boost = max((vix_level - 15.0) * 0.02, 0.0) if not np.isnan(vix_level) else 0.0
+  news_stress_boost = max(-avg_news_sent * 0.25 * news_weight, 0.0)
+  vol_stress_boost = max(vol_ratio - 1.0, 0.0) * 0.55
+  base_stress_prob = float(cal.get("latest_smoothed_stress_prob", 0.20))
+
+  stress_prob_init = float(
+      np.clip(
+          base_stress_prob + vix_stress_boost + news_stress_boost + vol_stress_boost,
+          0.10,
+          0.90,
+      )
+  )
 
   dt = 1 / 252
   t_horizon = forecast_days / 252
@@ -179,11 +379,13 @@ def live_forecast_panel():
       s0=spot,
       sector_paths=sec_paths,
       sector_beta=sector_beta,
-      normal_mu=normal_mu,
-      normal_vol=vol_1y * 0.85,
-      stress_mu=stress_mu,
-      stress_vol=max(vol_1y * stress_vol_mult, vol_10d * 1.15),
+      normal_mu=adj_norm_mu,
+      normal_vol=base_norm_vol,
+      stress_mu=adj_stress_mu,
+      stress_vol=base_stress_vol,
       stress_prob_init=stress_prob_init,
+      p_stay_normal=p_stay_normal,
+      p_stay_stress=p_stay_stress,
       dt=dt,
       seed=int(time.time()) % 100000,
   )
@@ -204,7 +406,8 @@ def live_forecast_panel():
   st.session_state.prev_spot = spot
   st.session_state.prev_median = med_end
 
-  c1, c2, c3, c4, c5 = st.columns(5)
+  # Top KPI Row
+  c1, c2, c3, c4, c5, c6 = st.columns(6)
   c1.metric("Live Spot Price", f"₹{spot:,.2f}", f"{spot_delta:+.2f}")
   c2.metric(
       f"{forecast_days}d Median Target", f"₹{med_end:,.2f}", f"{med_delta:+.2f}"
@@ -212,8 +415,8 @@ def live_forecast_panel():
   c3.markdown(
       f"""
       <div style="line-height:1.25;">
-        <div style="font-size:0.85rem; color:#9ca3af;">80% Range (10th–90th)</div>
-        <div style="font-size:1.25rem; font-weight:600; margin-top:4px;">
+        <div style="font-size:0.82rem; color:#9ca3af;">80% Range (10th–90th)</div>
+        <div style="font-size:1.15rem; font-weight:600; margin-top:4px;">
           ₹{p10[-1]:,.0f} – ₹{p90[-1]:,.0f}
         </div>
       </div>
@@ -221,14 +424,22 @@ def live_forecast_panel():
       unsafe_allow_html=True,
   )
   c4.metric(
-      "10D / 1Y Vol Ratio", f"{vol_ratio:.2f}x", f"1Y Vol: {vol_1y:.1%}"
+      "Live News Sentiment",
+      f"{avg_news_sent:+.2f}",
+      f"Drift Impact: {news_drift_impact:+.1%}",
   )
   c5.metric(
-      "Reactive Stress Weight",
+      "Macro Drift Shift",
+      f"{macro_drift_impact:+.1%}",
+      f"VIX: {vix_level:.1f}" if not np.isnan(vix_level) else "VIX: N/A",
+  )
+  c6.metric(
+      "Reactive Stress Prob",
       f"{stress_prob_init:.1%}",
       f"Sector Beta: {sector_beta:.2f}",
   )
 
+  # Fan Chart
   days = np.arange(len(p50))
   fig = go.Figure()
   fig.add_trace(
@@ -267,13 +478,52 @@ def live_forecast_panel():
       annotation_text=f"Spot: ₹{spot:,.2f}",
   )
   fig.update_layout(
-      height=460,
-      margin=dict(l=20, r=20, t=35, b=20),
+      height=430,
+      margin=dict(l=20, r=20, t=30, b=20),
       xaxis_title="Trading Days Ahead",
       yaxis_title="Projected Share Price (₹)",
       hovermode="x unified",
   )
   st.plotly_chart(fig, width="stretch")
+
+  # Bottom Split: Live Macro Drivers + Live News Feed
+  col_left, col_right = st.columns([1, 2])
+  with col_left:
+    st.subheader("Live Macro Drivers (5D)")
+    macro_rows = [
+        {
+            "Driver": "India VIX",
+            "Level": f"{macro['vix']['level']:.2f}" if not np.isnan(macro["vix"]["level"]) else "N/A",
+            "5D Move": f"{macro['vix']['pct_5d']:+.2f}%",
+        },
+        {
+            "Driver": "USD / INR",
+            "Level": f"₹{macro['usdinr']['level']:.2f}" if not np.isnan(macro["usdinr"]["level"]) else "N/A",
+            "5D Move": f"{macro['usdinr']['pct_5d']:+.2f}%",
+        },
+        {
+            "Driver": "Crude Oil (WTI)",
+            "Level": f"${macro['crude']['level']:.2f}" if not np.isnan(macro["crude"]["level"]) else "N/A",
+            "5D Move": f"{macro['crude']['pct_5d']:+.2f}%",
+        },
+        {
+            "Driver": "US 10Y Yield",
+            "Level": f"{macro['us10y']['level']:.2f}%" if not np.isnan(macro["us10y"]["level"]) else "N/A",
+            "5D Move": f"{macro['us10y']['pct_5d']:+.2f}%",
+        },
+    ]
+    st.dataframe(pd.DataFrame(macro_rows), hide_index=True, use_container_width=True)
+
+  with col_right:
+    st.subheader(f"Live News & Event Feed ({ticker})")
+    if not headlines:
+      st.info("No recent headlines returned right now; using neutral news prior.")
+    else:
+      for item in headlines[:6]:
+        s = item["score"]
+        tag = "🟢 BULLISH" if s >= 0.15 else ("🔴 BEARISH" if s <= -0.15 else "⚪ NEUTRAL")
+        st.markdown(f"**{tag} (`{s:+.2f}`)** — {item['title']} *({item['source']})*")
+
   st.caption(
       f"Last synced & simulated at {time.strftime('%Y-%m-%d %H:%M:%S')}"
       f" (auto-refreshing every {refresh_sec}s)"
