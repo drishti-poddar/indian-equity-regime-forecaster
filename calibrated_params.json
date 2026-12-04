@@ -1,0 +1,683 @@
+{
+  "trained_from": "2022-01-01",
+  "macro_tickers": {
+    "vix": "^INDIAVIX",
+    "usdinr": "INR=X",
+    "crude": "CL=F",
+    "us10y": "^TNX"
+  },
+  "tickers": {
+    "TCS.NS": {
+      "sector": "^CNXIT",
+      "normal_mu_ann": -0.13600774915661407,
+      "normal_vol_ann": 0.13895082805056547,
+      "stress_mu_ann": -0.18600774915661406,
+      "stress_vol_ann": 0.366794800281902,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.14742589703588144,
+      "latest_smoothed_stress_prob": 0.23249993429807703,
+      "sector_beta": 0.8936588021862389,
+      "macro_betas": {
+        "vix_chg": 0.031645165292569576,
+        "usdinr_ret": -0.0416213449319727,
+        "crude_ret": -0.0012729925244023856,
+        "us10y_ret": -0.007610872694278742
+      },
+      "shock_drift_sensitivity": 0.04953092447083096,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.006945083977211342
+    },
+    "INFY.NS": {
+      "sector": "^CNXIT",
+      "normal_mu_ann": -0.043368495253014214,
+      "normal_vol_ann": 0.1637370546033907,
+      "stress_mu_ann": -0.1283378415512709,
+      "stress_vol_ann": 0.4097713511572822,
+      "p_stay_normal": 0.8521334588677812,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.1794071762870515,
+      "latest_smoothed_stress_prob": 0.1772425686716065,
+      "sector_beta": 1.069221450640032,
+      "macro_betas": {
+        "vix_chg": 0.03488088704460746,
+        "usdinr_ret": 0.024293099192910887,
+        "crude_ret": 0.0034234123864521704,
+        "us10y_ret": 0.01028609671770647
+      },
+      "shock_drift_sensitivity": -0.04085405538916069,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.006683483224719966
+    },
+    "WIPRO.NS": {
+      "sector": "^CNXIT",
+      "normal_mu_ann": 0.0033805228795794583,
+      "normal_vol_ann": 0.14514876590168083,
+      "stress_mu_ann": -0.2969148256608011,
+      "stress_vol_ann": 0.37294133856049605,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.22230889235569423,
+      "latest_smoothed_stress_prob": 0.17617495510182135,
+      "sector_beta": 0.8280282658869207,
+      "macro_betas": {
+        "vix_chg": -0.11704447550149845,
+        "usdinr_ret": 0.04065166083205168,
+        "crude_ret": 0.005697382537607082,
+        "us10y_ret": -0.003338033380978668
+      },
+      "shock_drift_sensitivity": 0.026864072882839814,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010381847521110196
+    },
+    "HCLTECH.NS": {
+      "sector": "^CNXIT",
+      "normal_mu_ann": 0.0014450641662406072,
+      "normal_vol_ann": 0.14095312033714114,
+      "stress_mu_ann": -0.048554935833759395,
+      "stress_vol_ann": 0.3838489385986212,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.1934477379095164,
+      "latest_smoothed_stress_prob": 0.19446725670289536,
+      "sector_beta": 0.9015993601052023,
+      "macro_betas": {
+        "vix_chg": -0.047723291949504094,
+        "usdinr_ret": -0.052897211407428604,
+        "crude_ret": 0.009591419854759952,
+        "us10y_ret": -0.00951039229550712
+      },
+      "shock_drift_sensitivity": -0.02640148111022647,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.009027230012020337
+    },
+    "TECHM.NS": {
+      "sector": "^CNXIT",
+      "normal_mu_ann": -0.08892855181219074,
+      "normal_vol_ann": 0.16575234264746352,
+      "stress_mu_ann": -0.13892855181219074,
+      "stress_vol_ann": 0.3901953341581357,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.20358814352574103,
+      "latest_smoothed_stress_prob": 0.2736705988109029,
+      "sector_beta": 0.9860069514915111,
+      "macro_betas": {
+        "vix_chg": 0.003442499466061202,
+        "usdinr_ret": 0.05299423194411622,
+        "crude_ret": 0.014662342975718421,
+        "us10y_ret": -0.02819133690270792
+      },
+      "shock_drift_sensitivity": 0.0003986283340875178,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.009611682132489436
+    },
+    "HDFCBANK.NS": {
+      "sector": "^NSEBANK",
+      "normal_mu_ann": 0.11810777601447119,
+      "normal_vol_ann": 0.13483874761013606,
+      "stress_mu_ann": -0.19134838235743057,
+      "stress_vol_ann": 0.33761668381575716,
+      "p_stay_normal": 0.9090721810036613,
+      "p_stay_stress": 0.743992512724216,
+      "historical_stress_share": 0.19578783151326054,
+      "latest_smoothed_stress_prob": 0.15599406734186727,
+      "sector_beta": 0.9512447993964996,
+      "macro_betas": {
+        "vix_chg": 0.013441230196657545,
+        "usdinr_ret": -0.14039014566614058,
+        "crude_ret": 0.007731255802626462,
+        "us10y_ret": -0.02896225675795413
+      },
+      "shock_drift_sensitivity": 0.044986979306064614,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.008221407227547807
+    },
+    "ICICIBANK.NS": {
+      "sector": "^NSEBANK",
+      "normal_mu_ann": 0.10936375875164882,
+      "normal_vol_ann": 0.14523093259460618,
+      "stress_mu_ann": 0.059363758751648815,
+      "stress_vol_ann": 0.34593840324739183,
+      "p_stay_normal": 0.928823706877833,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.08190327613104524,
+      "latest_smoothed_stress_prob": 0.15026008962346754,
+      "sector_beta": 0.9119428208982623,
+      "macro_betas": {
+        "vix_chg": 0.04598733225722081,
+        "usdinr_ret": -0.006758880372447028,
+        "crude_ret": -0.0025909992953836902,
+        "us10y_ret": -0.011727747219743333
+      },
+      "shock_drift_sensitivity": -0.08859411085715387,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.007586934740025314
+    },
+    "SBIN.NS": {
+      "sector": "^NSEBANK",
+      "normal_mu_ann": 0.20256233355530356,
+      "normal_vol_ann": 0.24500745638600735,
+      "stress_mu_ann": -1.6388357329897364e-14,
+      "stress_vol_ann": 0.3062593204825092,
+      "p_stay_normal": 0.9347832054287171,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.060842433697347896,
+      "latest_smoothed_stress_prob": 0.95,
+      "sector_beta": 1.0050008915316333,
+      "macro_betas": {
+        "vix_chg": -0.04938255500068106,
+        "usdinr_ret": 0.06946982251687288,
+        "crude_ret": -0.004977445471219336,
+        "us10y_ret": 0.017322932366657492
+      },
+      "shock_drift_sensitivity": -0.059072243302660615,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010084295119990804
+    },
+    "AXISBANK.NS": {
+      "sector": "^NSEBANK",
+      "normal_mu_ann": 0.18362929456989074,
+      "normal_vol_ann": 0.15950873887158507,
+      "stress_mu_ann": -0.008130689551607654,
+      "stress_vol_ann": 0.39704022765086616,
+      "p_stay_normal": 0.8822873699677108,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.13416536661466458,
+      "latest_smoothed_stress_prob": 0.07321954607377655,
+      "sector_beta": 1.0272962991931978,
+      "macro_betas": {
+        "vix_chg": 0.014310875673237498,
+        "usdinr_ret": -0.05671314499538581,
+        "crude_ret": 0.004374248696762544,
+        "us10y_ret": 0.0304971324893951
+      },
+      "shock_drift_sensitivity": -0.024483778119806066,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.01005303929576315
+    },
+    "KOTAKBANK.NS": {
+      "sector": "^NSEBANK",
+      "normal_mu_ann": 0.0925320684014088,
+      "normal_vol_ann": 0.14320205789694376,
+      "stress_mu_ann": 0.003312573278933957,
+      "stress_vol_ann": 0.36137661367786483,
+      "p_stay_normal": 0.852409308471444,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.13884555382215288,
+      "latest_smoothed_stress_prob": 0.10040903662300424,
+      "sector_beta": 0.8016253334286769,
+      "macro_betas": {
+        "vix_chg": -0.05086993826921611,
+        "usdinr_ret": 0.02709640825293568,
+        "crude_ret": 0.016472589304858745,
+        "us10y_ret": -0.02243661271900118
+      },
+      "shock_drift_sensitivity": 0.03629016997421289,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010521706694302576
+    },
+    "M&M.NS": {
+      "sector": "^CNXAUTO",
+      "normal_mu_ann": 0.3047240950879874,
+      "normal_vol_ann": 0.27782697668486817,
+      "stress_mu_ann": -5.795117052395548e-14,
+      "stress_vol_ann": 0.3472837208560852,
+      "p_stay_normal": 0.9250979648493647,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.05694227769110764,
+      "latest_smoothed_stress_prob": 0.95,
+      "sector_beta": 1.1722761462377802,
+      "macro_betas": {
+        "vix_chg": 0.10552602554399995,
+        "usdinr_ret": -0.03001109472609159,
+        "crude_ret": -0.005989815903234162,
+        "us10y_ret": -0.011039750837359778
+      },
+      "shock_drift_sensitivity": -0.012335920448003093,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010195227370955658
+    },
+    "MARUTI.NS": {
+      "sector": "^CNXAUTO",
+      "normal_mu_ann": -0.004863821013273771,
+      "normal_vol_ann": 0.1513081370905928,
+      "stress_mu_ann": -0.05486382101327377,
+      "stress_vol_ann": 0.3992847570305564,
+      "p_stay_normal": 0.9000731549046911,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.12246489859594384,
+      "latest_smoothed_stress_prob": 0.07001745485516912,
+      "sector_beta": 0.8827903978815695,
+      "macro_betas": {
+        "vix_chg": 0.049833836158380204,
+        "usdinr_ret": 0.03119299009731099,
+        "crude_ret": -0.022040349340997883,
+        "us10y_ret": -0.013372910236359822
+      },
+      "shock_drift_sensitivity": -0.017599018563215118,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.00951742265929117
+    },
+    "EICHERMOT.NS": {
+      "sector": "^CNXAUTO",
+      "normal_mu_ann": 0.11,
+      "normal_vol_ann": 0.2149,
+      "stress_mu_ann": -0.12,
+      "stress_vol_ann": 0.3413,
+      "p_stay_normal": 0.97,
+      "p_stay_stress": 0.9,
+      "historical_stress_share": 0.2,
+      "latest_smoothed_stress_prob": 0.25,
+      "sector_beta": 0.8626645134116195,
+      "macro_betas": {
+        "vix_chg": -0.03736778279487521,
+        "usdinr_ret": -0.08190898713533976,
+        "crude_ret": -0.006513430014911692,
+        "us10y_ret": -0.011155139532258319
+      },
+      "shock_drift_sensitivity": 0.08117208308081567,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.011728393937676633
+    },
+    "HEROMOTOCO.NS": {
+      "sector": "^CNXAUTO",
+      "normal_mu_ann": -0.06743395210387246,
+      "normal_vol_ann": 0.1442301379898352,
+      "stress_mu_ann": -0.11743395210387246,
+      "stress_vol_ann": 0.33366725140686715,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.35569422776911075,
+      "latest_smoothed_stress_prob": 0.3456124336014488,
+      "sector_beta": 0.8559887943640891,
+      "macro_betas": {
+        "vix_chg": 0.022769209907334994,
+        "usdinr_ret": -0.0845385176273621,
+        "crude_ret": 0.005836464346052409,
+        "us10y_ret": 0.020420533684862532
+      },
+      "shock_drift_sensitivity": 0.029290960344506976,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.012323022037420321
+    },
+    "SUNPHARMA.NS": {
+      "sector": "^CNXPHARMA",
+      "normal_mu_ann": 0.07548763525657055,
+      "normal_vol_ann": 0.11109708649241298,
+      "stress_mu_ann": 0.02548763525657055,
+      "stress_vol_ann": 0.26695624320497113,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.29329173166926675,
+      "latest_smoothed_stress_prob": 0.28161928300975353,
+      "sector_beta": 0.970595816044055,
+      "macro_betas": {
+        "vix_chg": 0.07310882980613753,
+        "usdinr_ret": 0.01756921222280621,
+        "crude_ret": 0.013014330286773191,
+        "us10y_ret": -0.01699552444712877
+      },
+      "shock_drift_sensitivity": -0.07708003916942752,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.007933719480204063
+    },
+    "CIPLA.NS": {
+      "sector": "^CNXPHARMA",
+      "normal_mu_ann": -0.04293791848492922,
+      "normal_vol_ann": 0.15505577319295671,
+      "stress_mu_ann": -0.09293791848492922,
+      "stress_vol_ann": 0.42422075934285686,
+      "p_stay_normal": 0.9003230537180309,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.06786271450858035,
+      "latest_smoothed_stress_prob": 0.053128936699728936,
+      "sector_beta": 0.9419607535054014,
+      "macro_betas": {
+        "vix_chg": 0.09232314688214217,
+        "usdinr_ret": 0.05493063854246738,
+        "crude_ret": 0.00046245786175954203,
+        "us10y_ret": 0.0012015111192238167
+      },
+      "shock_drift_sensitivity": -0.08459448624986439,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010433533716785428
+    },
+    "DRREDDY.NS": {
+      "sector": "^CNXPHARMA",
+      "normal_mu_ann": 0.07765193804472093,
+      "normal_vol_ann": 0.14470299331595257,
+      "stress_mu_ann": 0.027651938044720922,
+      "stress_vol_ann": 0.3634038141242302,
+      "p_stay_normal": 0.8275220683286885,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.0998439937597504,
+      "latest_smoothed_stress_prob": 0.08961116481138182,
+      "sector_beta": 0.8460458199395977,
+      "macro_betas": {
+        "vix_chg": -0.016486673909491448,
+        "usdinr_ret": 0.016039670851672162,
+        "crude_ret": 0.005577776858777319,
+        "us10y_ret": -0.002127649312391475
+      },
+      "shock_drift_sensitivity": 0.10627136730133169,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010498882874512913
+    },
+    "APOLLOHOSP.NS": {
+      "sector": "^CNXPHARMA",
+      "normal_mu_ann": 0.06181298600557285,
+      "normal_vol_ann": 0.14966821970728114,
+      "stress_mu_ann": 0.011812986005572845,
+      "stress_vol_ann": 0.3835657903064066,
+      "p_stay_normal": 0.8833557929353699,
+      "p_stay_stress": 0.6750378362842331,
+      "historical_stress_share": 0.17238689547581904,
+      "latest_smoothed_stress_prob": 0.06650476044742025,
+      "sector_beta": 0.5484228914469333,
+      "macro_betas": {
+        "vix_chg": -0.17621969987184452,
+        "usdinr_ret": -0.1922268347211089,
+        "crude_ret": -0.018103454544640428,
+        "us10y_ret": 0.012876244303716804
+      },
+      "shock_drift_sensitivity": -0.006137684473018572,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.013472689901461712
+    },
+    "HINDUNILVR.NS": {
+      "sector": "^CNXFMCG",
+      "normal_mu_ann": -0.15,
+      "normal_vol_ann": 0.12620411633001985,
+      "stress_mu_ann": -0.2,
+      "stress_vol_ann": 0.32004944598692353,
+      "p_stay_normal": 0.8334114340021176,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.18876755070202808,
+      "latest_smoothed_stress_prob": 0.14930819376450008,
+      "sector_beta": 1.1236944316655575,
+      "macro_betas": {
+        "vix_chg": 0.1378445032840136,
+        "usdinr_ret": -0.01419921755306531,
+        "crude_ret": 0.0021125219298629787,
+        "us10y_ret": -0.004182107373940961
+      },
+      "shock_drift_sensitivity": -0.07750751703833085,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.00820063259094788
+    },
+    "ITC.NS": {
+      "sector": "^CNXFMCG",
+      "normal_mu_ann": 0.02815464706217624,
+      "normal_vol_ann": 0.1374263375691847,
+      "stress_mu_ann": -0.02184535293782376,
+      "stress_vol_ann": 0.3320837190486709,
+      "p_stay_normal": 0.9044840513187791,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.10062402496099844,
+      "latest_smoothed_stress_prob": 0.10625658877918463,
+      "sector_beta": 0.9281583292337636,
+      "macro_betas": {
+        "vix_chg": -0.049119102712994536,
+        "usdinr_ret": 0.06273913393389619,
+        "crude_ret": 0.000656064528051285,
+        "us10y_ret": 0.01418889059926708
+      },
+      "shock_drift_sensitivity": -0.005914879699116961,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.008232392570644414
+    },
+    "NESTLEIND.NS": {
+      "sector": "^CNXFMCG",
+      "normal_mu_ann": 0.06516913075533615,
+      "normal_vol_ann": 0.20139694187527182,
+      "stress_mu_ann": 3.295706842495439e-12,
+      "stress_vol_ann": 0.25174617734408977,
+      "p_stay_normal": 0.919017379983114,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.056162246489859596,
+      "latest_smoothed_stress_prob": 0.95,
+      "sector_beta": 0.8578896559843592,
+      "macro_betas": {
+        "vix_chg": 0.07486340370771236,
+        "usdinr_ret": -0.03838735564884516,
+        "crude_ret": 0.004518708990244573,
+        "us10y_ret": -0.003281215211390478
+      },
+      "shock_drift_sensitivity": -0.001793295521871407,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.009607228037674852
+    },
+    "TITAN.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": 0.07755442366525944,
+      "normal_vol_ann": 0.1426495584457798,
+      "stress_mu_ann": 0.02755442366525944,
+      "stress_vol_ann": 0.3630983975144631,
+      "p_stay_normal": 0.8055115708519718,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.15288611544461778,
+      "latest_smoothed_stress_prob": 0.21253507980390868,
+      "sector_beta": 0.7516160832618247,
+      "macro_betas": {
+        "vix_chg": -0.12001256205329465,
+        "usdinr_ret": -0.04411750070334405,
+        "crude_ret": -0.010050704059087543,
+        "us10y_ret": 0.06667147578948548
+      },
+      "shock_drift_sensitivity": -0.007231575411556405,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.012146958033177679
+    },
+    "LEMONTREE.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": -0.15,
+      "normal_vol_ann": 0.18700361641621013,
+      "stress_mu_ann": -0.2,
+      "stress_vol_ann": 0.4911909213624666,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.7025618844588746,
+      "historical_stress_share": 0.35647425897035884,
+      "latest_smoothed_stress_prob": 0.18867690033643053,
+      "sector_beta": 0.7802478050076609,
+      "macro_betas": {
+        "vix_chg": -0.2761539305165551,
+        "usdinr_ret": -0.20538363312393987,
+        "crude_ret": -0.03981469160167856,
+        "us10y_ret": 0.046570297279531284
+      },
+      "shock_drift_sensitivity": 0.004058289739222693,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.02079085968287799
+    },
+    "INDHOTEL.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": 0.21264480574354588,
+      "normal_vol_ann": 0.17856570715774775,
+      "stress_mu_ann": 0.1,
+      "stress_vol_ann": 0.4116154106977308,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.6684912781203726,
+      "historical_stress_share": 0.27223088923556943,
+      "latest_smoothed_stress_prob": 0.1814751829153033,
+      "sector_beta": 0.8479699044711855,
+      "macro_betas": {
+        "vix_chg": -0.3183188398356813,
+        "usdinr_ret": -0.04535545708005419,
+        "crude_ret": -0.03625445592886166,
+        "us10y_ret": 0.023844207273600124
+      },
+      "shock_drift_sensitivity": -0.12250226161553701,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.015366654308657702
+    },
+    "IRCTC.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": -0.012134257047441737,
+      "normal_vol_ann": 0.14490171954458445,
+      "stress_mu_ann": -0.3104662962637765,
+      "stress_vol_ann": 0.4140525797579183,
+      "p_stay_normal": 0.8407040440990484,
+      "p_stay_stress": 0.7019666669309665,
+      "historical_stress_share": 0.27769110764430577,
+      "latest_smoothed_stress_prob": 0.239398425810116,
+      "sector_beta": 0.9607663971800037,
+      "macro_betas": {
+        "vix_chg": -0.23364500873682395,
+        "usdinr_ret": -0.05948977821333056,
+        "crude_ret": 0.0024347393548933348,
+        "us10y_ret": 0.06351917239283708
+      },
+      "shock_drift_sensitivity": -0.16298340333750633,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.013706172236270488
+    },
+    "RELIANCE.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": -0.0925610096039082,
+      "normal_vol_ann": 0.1495613387086475,
+      "stress_mu_ann": -0.14256100960390822,
+      "stress_vol_ann": 0.369577882316612,
+      "p_stay_normal": 0.8,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.09750390015600624,
+      "latest_smoothed_stress_prob": 0.1019391381085919,
+      "sector_beta": 1.075117096737703,
+      "macro_betas": {
+        "vix_chg": 0.05505851961044779,
+        "usdinr_ret": -0.008715944189351961,
+        "crude_ret": -0.0028539852239178,
+        "us10y_ret": 0.013025587360679533
+      },
+      "shock_drift_sensitivity": -0.02118320018356348,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.010116653973297435
+    },
+    "NTPC.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": 0.23940478932277287,
+      "normal_vol_ann": 0.2589573086571859,
+      "stress_mu_ann": 3.66613651965175e-14,
+      "stress_vol_ann": 0.3236966358214824,
+      "p_stay_normal": 0.9148387244238891,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.07332293291731669,
+      "latest_smoothed_stress_prob": 0.95,
+      "sector_beta": 0.846858530246593,
+      "macro_betas": {
+        "vix_chg": -0.02689641298624142,
+        "usdinr_ret": 0.2619905708385583,
+        "crude_ret": 0.02108074724758737,
+        "us10y_ret": 0.0005219951906282555
+      },
+      "shock_drift_sensitivity": -0.12339910297266209,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.013062376502481852
+    },
+    "POWERGRID.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": 0.050845374556570816,
+      "normal_vol_ann": 0.15460740163102624,
+      "stress_mu_ann": 0.0008453745565708132,
+      "stress_vol_ann": 0.357890560022002,
+      "p_stay_normal": 0.8723907956178263,
+      "p_stay_stress": 0.7534186334376459,
+      "historical_stress_share": 0.2535101404056162,
+      "latest_smoothed_stress_prob": 0.4794503050431661,
+      "sector_beta": 0.7643703533038803,
+      "macro_betas": {
+        "vix_chg": 0.03919812516482979,
+        "usdinr_ret": 0.1205211586074474,
+        "crude_ret": 0.005771223195242752,
+        "us10y_ret": 0.007482720688551604
+      },
+      "shock_drift_sensitivity": -0.13026000361685103,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.013874426848308053
+    },
+    "TATASTEEL.NS": {
+      "sector": "^CNXMETAL",
+      "normal_mu_ann": 0.18079494002594151,
+      "normal_vol_ann": 0.1938691709057231,
+      "stress_mu_ann": -0.24867534376260297,
+      "stress_vol_ann": 0.5370503664971663,
+      "p_stay_normal": 0.917187635556358,
+      "p_stay_stress": 0.6568195114793849,
+      "historical_stress_share": 0.12558502340093602,
+      "latest_smoothed_stress_prob": 0.052429551659448285,
+      "sector_beta": 1.0110131249929204,
+      "macro_betas": {
+        "vix_chg": -0.025352746665683313,
+        "usdinr_ret": -0.020162312794264874,
+        "crude_ret": 0.008980886558097893,
+        "us10y_ret": -0.010930218343409941
+      },
+      "shock_drift_sensitivity": -0.009740331707820253,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.008979086640332251
+    },
+    "JSWSTEEL.NS": {
+      "sector": "^CNXMETAL",
+      "normal_mu_ann": 0.20723984167943957,
+      "normal_vol_ann": 0.19323000469072463,
+      "stress_mu_ann": -0.16251854595321685,
+      "stress_vol_ann": 0.4810723720512295,
+      "p_stay_normal": 0.9526770887539461,
+      "p_stay_stress": 0.7689997903548483,
+      "historical_stress_share": 0.11778471138845553,
+      "latest_smoothed_stress_prob": 0.05,
+      "sector_beta": 0.8061407755944562,
+      "macro_betas": {
+        "vix_chg": -0.1226052759982102,
+        "usdinr_ret": -0.17571735338066657,
+        "crude_ret": 0.007146936782762083,
+        "us10y_ret": -0.009734782217792958
+      },
+      "shock_drift_sensitivity": -0.0840400762968533,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.009852261475746586
+    },
+    "HINDALCO.NS": {
+      "sector": "^CNXMETAL",
+      "normal_mu_ann": 0.4,
+      "normal_vol_ann": 0.2120025560114463,
+      "stress_mu_ann": -0.6,
+      "stress_vol_ann": 0.5026717173102626,
+      "p_stay_normal": 0.8794764793167585,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.1294851794071763,
+      "latest_smoothed_stress_prob": 0.0839378211933137,
+      "sector_beta": 1.028294286077583,
+      "macro_betas": {
+        "vix_chg": 0.17944040534400996,
+        "usdinr_ret": -0.05332143012917859,
+        "crude_ret": 0.024170315073206505,
+        "us10y_ret": -0.039888187810050865
+      },
+      "shock_drift_sensitivity": -0.1329397936412577,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.011559148800048463
+    },
+    "BHARTIARTL.NS": {
+      "sector": "^NSEI",
+      "normal_mu_ann": 0.2296773903689426,
+      "normal_vol_ann": 0.20980754427744558,
+      "stress_mu_ann": -2.9348955162915435e-14,
+      "stress_vol_ann": 0.262259430346807,
+      "p_stay_normal": 0.9080514874142445,
+      "p_stay_stress": 0.65,
+      "historical_stress_share": 0.05694227769110764,
+      "latest_smoothed_stress_prob": 0.95,
+      "sector_beta": 0.7368193309444067,
+      "macro_betas": {
+        "vix_chg": -0.04054629218396087,
+        "usdinr_ret": 0.16283552262810105,
+        "crude_ret": -0.010222124583192877,
+        "us10y_ret": 0.02647018657292078
+      },
+      "shock_drift_sensitivity": -0.16745677012451607,
+      "news_drift_sensitivity": 0.08,
+      "idiosyncratic_daily_vol": 0.011219136515258705
+    }
+  }
+}
