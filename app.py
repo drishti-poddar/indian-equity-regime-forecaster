@@ -142,17 +142,6 @@ DEFAULT_SECTOR_MAP = {
     "BHARTIARTL.NS": "^NSEI",
 }
 
-PRESET_TICKERS = [
-    "DRREDDY.NS",
-    "AXISBANK.NS",
-    "HDFCBANK.NS",
-    "TCS.NS",
-    "INFY.NS",
-    "RELIANCE.NS",
-    "ICICIBANK.NS",
-    "SUNPHARMA.NS",
-]
-
 
 @st.cache_data
 def load_trained_params(path: str = "calibrated_params.json") -> dict:
@@ -584,18 +573,85 @@ def fetch_live_spot(ticker: str, fallback: float) -> float:
   return fallback
 
 
+def run_comparative_analysis(
+    tickers: list[str],
+    trained_tickers: dict,
+    horizon_days: int = 252,
+    paths_count: int = 1200,
+) -> dict:
+  """Runs on-demand comparative analytics for 2 or 3 selected tickers."""
+  rows = []
+  norm_series_map = {}
+
+  for idx, sym in enumerate(tickers):
+    sec = trained_tickers.get(sym, {}).get("sector") or DEFAULT_SECTOR_MAP.get(
+        sym, "^NSEI"
+    )
+    cal_sym = trained_tickers.get(sym, {})
+    df = load_history_panel(sym, sec)
+    tail_1y = df["stock"].tail(252)
+    spot_val = float(tail_1y.iloc[-1])
+    start_1y = float(tail_1y.iloc[0])
+    ret_1y = ((spot_val / max(start_1y, 1e-6)) - 1.0) * 100.0
+    ann_vol = float(df["stock_ret"].tail(252).std() * np.sqrt(252)) * 100.0
+    tech_s = compute_technical_state(df, spot_val)
+
+    norm_mu = float(cal_sym.get("normal_mu_ann", 0.11))
+    norm_vol = float(cal_sym.get("normal_vol_ann", max(ann_vol / 100.0 * 0.85, 0.12)))
+    stress_mu = float(cal_sym.get("stress_mu_ann", -0.14))
+    stress_vol = float(cal_sym.get("stress_vol_ann", max(ann_vol / 100.0 * 1.35, 0.22)))
+    beta = float(cal_sym.get("sector_beta", 1.0))
+    p_stress0 = float(cal_sym.get("latest_smoothed_stress_prob", 0.20))
+
+    sim = simulate_regime_switching_paths(
+        s0=spot_val,
+        sec_spot=float(df["sector"].iloc[-1]),
+        sec_mu=float(df["sec_ret"].mean() * 252) * 0.5,
+        sec_vol=float(df["sec_ret"].std() * np.sqrt(252)),
+        sector_beta=beta,
+        normal_mu=norm_mu,
+        normal_vol=norm_vol,
+        stress_mu=stress_mu,
+        stress_vol=stress_vol,
+        stress_prob_init=p_stress0,
+        n_steps=horizon_days,
+        n_paths=paths_count,
+        seed=100 + idx * 37,
+    )
+    med_fwd = float(np.percentile(sim[:, -1], 50))
+    fwd_pct = ((med_fwd / max(spot_val, 1e-6)) - 1.0) * 100.0
+
+    norm_series_map[sym] = (tail_1y / max(start_1y, 1e-6)) * 100.0
+    rows.append({
+        "Ticker": sym,
+        "Benchmark": sec,
+        "Spot (₹)": round(spot_val, 2),
+        "1Y Return (%)": round(ret_1y, 2),
+        "1Y Ann. Vol (%)": round(ann_vol, 2),
+        "14D RSI": round(tech_s["rsi_14"], 1),
+        f"{horizon_days}d Median (₹)": round(med_fwd, 2),
+        f"{horizon_days}d Upside (%)": round(fwd_pct, 2),
+    })
+
+  return {
+      "table": pd.DataFrame(rows),
+      "norm_series": norm_series_map,
+      "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+  }
+
+
 trained_bundle = load_trained_params()
 trained_tickers = trained_bundle.get("tickers", {})
 available_tickers = sorted(
     set(DEFAULT_SECTOR_MAP.keys()) | set(trained_tickers.keys())
 )
 
-# Initialize session state cleanly
 defaults = {
     "prev_spot": None,
     "prev_median": None,
     "top_graph_mode": "Last Year vs. Present",
-    "news_filter": "All",
+    "comp_mode": False,
+    "comp_result": None,
     "w_news": 1.0,
     "w_macro": 1.0,
     "w_tech": 1.0,
@@ -677,6 +733,21 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+# Explicit Mode Switch: Live Forecaster vs. On-Demand Comparative Analysis
+m_col1, m_col2 = st.columns([1, 1])
+if m_col1.button(
+    "Live Stock Forecaster",
+    width="stretch",
+    type="primary" if not st.session_state.comp_mode else "secondary",
+):
+  st.session_state.comp_mode = False
+if m_col2.button(
+    "Comparative Analysis (2–3 Stocks)",
+    width="stretch",
+    type="primary" if st.session_state.comp_mode else "secondary",
+):
+  st.session_state.comp_mode = True
 
 
 @st.fragment(run_every=f"{refresh_sec}s")
@@ -821,7 +892,6 @@ def live_forecast_panel():
   st.session_state.prev_spot = spot
   st.session_state.prev_median = med_next_yr
 
-  # Top KPI Row
   c1, c2, c3, c4, c5, c6 = st.columns(6)
   c1.metric("Current Spot", f"₹{spot:,.2f}", f"{spot_delta:+.2f}")
   if audit is not None:
@@ -861,7 +931,6 @@ def live_forecast_panel():
       f"News: {avg_news_sent:+.2f}",
   )
 
-  # Styled 3-Button Selector for Top Graph
   st.markdown("#### Top Chart View")
   b1, b2, b3 = st.columns(3)
   if b1.button(
@@ -907,7 +976,6 @@ def live_forecast_panel():
         )
     )
     x_title = "Historical Trading Dates (Real Life Price Action)"
-
   elif mode == "Last Year vs. Present":
     if audit is not None:
       fig.add_trace(
@@ -940,8 +1008,7 @@ def live_forecast_panel():
         )
     )
     x_title = "Last Year Prediction (Dec 2025) vs. Actual Movement Till Present"
-
-  else:  # Next Year Forecast
+  else:
     fig.add_trace(
         go.Scatter(
             x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
@@ -1034,21 +1101,16 @@ def live_forecast_panel():
   )
   st.plotly_chart(fig, width="stretch")
 
-  # Below-Graph Explanation for Forecast Views
   if mode == "Last Year vs. Present" and audit is not None:
     abs_dev = abs(audit["dev_pct"])
     if audit["in_cone"] and abs_dev <= 8.0:
-      verdict = "Accurate Prediction"
-      card_cls = "pos"
+      verdict, card_cls = "Accurate Prediction", "pos"
     elif audit["dev_pct"] > 8.0:
-      verdict = "Outperformed Past Target"
-      card_cls = "pos"
+      verdict, card_cls = "Outperformed Past Target", "pos"
     elif audit["dev_pct"] < -8.0:
-      verdict = "Underperformed Past Target (Miss)"
-      card_cls = "neg"
+      verdict, card_cls = "Underperformed Past Target (Miss)", "neg"
     else:
-      verdict = "Mildly Deviated Within Cone"
-      card_cls = "warn"
+      verdict, card_cls = "Mildly Deviated Within Cone", "warn"
 
     cone_status = (
         "inside the 80% uncertainty cone"
@@ -1070,7 +1132,6 @@ def live_forecast_panel():
         """,
         unsafe_allow_html=True,
     )
-
   elif mode == "Next Year Forecast":
     outlook_label = (
         "Positive / Bullish Projection"
@@ -1099,15 +1160,12 @@ def live_forecast_panel():
           <div style="font-size:1.02rem; font-weight:700; margin-bottom:6px;">
             Next Year Outlook ({forecast_days}d): {outlook_label} ({next_yr_pct:+.1f}% to ₹{med_next_yr:,.2f})
           </div>
-          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">
-            {drivers_txt}
-          </div>
+          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">{drivers_txt}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-  # Bottom Graph: Full Week Movement + Zoom Into a Specific 24-Hour Day + Movement Drivers
   st.markdown("---")
   st.subheader(f"Weekly Movement & 24-Hour Day Inspector ({ticker})")
 
@@ -1216,7 +1274,6 @@ def live_forecast_panel():
         " polling."
     )
 
-  # Bottom 3-Column Signals, News & Quick Peer Snapshot
   st.markdown("---")
   col_left, col_mid, col_right = st.columns([1.0, 1.1, 1.5])
 
@@ -1328,38 +1385,119 @@ def live_forecast_panel():
             unsafe_allow_html=True,
         )
 
-  # Interactive Watchlist Quick-Compare Strip
-  with st.expander("Quick Watchlist Comparison (Spot & 1Y Historical Return)", expanded=False):
-    wl_rows = []
-    for sym in PRESET_TICKERS:
-      try:
-        s_df = yf.Ticker(sym).history(period="1y")["Close"].dropna()
-        if len(s_df) >= 2:
-          last_p = float(s_df.iloc[-1])
-          ret_1y = ((last_p / float(s_df.iloc[0])) - 1.0) * 100.0
-          wl_rows.append({
-              "Ticker": sym,
-              "Sector": DEFAULT_SECTOR_MAP.get(sym, "^NSEI"),
-              "Spot (₹)": round(last_p, 2),
-              "1Y Return (%)": round(ret_1y, 2),
-          })
-      except Exception:
-        pass
-    if wl_rows:
-      st.dataframe(
-          pd.DataFrame(wl_rows),
-          hide_index=True,
-          width="stretch",
-          column_config={
-              "Spot (₹)": st.column_config.NumberColumn(format="₹%.2f"),
-              "1Y Return (%)": st.column_config.NumberColumn(format="%+.2f%%"),
-          },
-      )
-
   st.caption(
       f"Last synced & simulated at {time.strftime('%Y-%m-%d %H:%M:%S')}"
       f" (auto-refreshing every {refresh_sec}s)"
   )
 
 
-live_forecast_panel()
+def render_comparative_analysis_view():
+  st.subheader("On-Demand Comparative Analysis (Select 2 or 3 Companies)")
+  st.caption(
+      "Calculations run only when you click **Run Comparison** so your live stream stays lightweight."
+  )
+
+  default_peers = [t for t in available_tickers if t != ticker][:2]
+  chosen = st.multiselect(
+      "Choose 2 or 3 Equities",
+      available_tickers,
+      default=[ticker] + default_peers[:2],
+      max_selections=3,
+  )
+  extra_comp = st.text_input(
+      "Optional Extra Ticker (adds a 3rd if only 2 are selected)", ""
+  ).strip().upper()
+
+  final_list = list(dict.fromkeys(chosen))
+  if extra_comp and extra_comp not in final_list and len(final_list) < 3:
+    final_list.append(extra_comp)
+
+  run_clicked = st.button("Run Comparison", type="primary")
+  if run_clicked:
+    if len(final_list) < 2:
+      st.warning("Please select at least 2 companies to compare.")
+      return
+    with st.spinner("Running comparative historical & forward simulation..."):
+      st.session_state.comp_result = run_comparative_analysis(
+          tickers=final_list,
+          trained_tickers=trained_tickers,
+          horizon_days=forecast_days,
+          paths_count=min(n_paths, 1500),
+      )
+
+  res = st.session_state.comp_result
+  if res is None:
+    st.info(
+        "Select 2 or 3 companies above and click **Run Comparison** to generate the side-by-side analysis."
+    )
+    return
+
+  st.caption(f"Comparison generated at {res['generated_at']}")
+
+  # Normalized 1Y Comparison Chart (Base = 100)
+  palette = ["#38bdf8", "#a78bfa", "#34d399"]
+  c_fig = go.Figure()
+  for idx, (sym, s_norm) in enumerate(res["norm_series"].items()):
+    c_fig.add_trace(
+        go.Scatter(
+            x=s_norm.index,
+            y=s_norm.values,
+            mode="lines",
+            line=dict(color=palette[idx % len(palette)], width=2.4),
+            name=f"{sym} (Base=100)",
+        )
+    )
+  c_fig.update_layout(
+      height=360,
+      paper_bgcolor="rgba(0,0,0,0)",
+      plot_bgcolor="rgba(17, 24, 39, 0.45)",
+      font=dict(color="#e5e7eb", size=12),
+      margin=dict(l=15, r=15, t=35, b=15),
+      xaxis=dict(
+          title="1-Year Normalized Trajectory",
+          showgrid=True,
+          gridcolor="rgba(148, 163, 184, 0.12)",
+      ),
+      yaxis=dict(
+          title="Indexed Price (Start = 100)",
+          showgrid=True,
+          gridcolor="rgba(148, 163, 184, 0.12)",
+      ),
+      legend=dict(
+          orientation="h",
+          yanchor="bottom",
+          y=1.02,
+          xanchor="left",
+          x=0,
+          bgcolor="rgba(0,0,0,0)",
+      ),
+      hovermode="x unified",
+  )
+  st.plotly_chart(c_fig, width="stretch")
+
+  tbl = res["table"]
+  st.dataframe(tbl, hide_index=True, width="stretch")
+
+  best_1y = tbl.sort_values("1Y Return (%)", ascending=False).iloc[0]
+  best_fwd = tbl.sort_values(f"{forecast_days}d Upside (%)", ascending=False).iloc[0]
+  lowest_vol = tbl.sort_values("1Y Ann. Vol (%)", ascending=True).iloc[0]
+
+  st.markdown(
+      f"""
+      <div class="insight-card pos">
+        <div style="font-size:1.0rem; font-weight:700; margin-bottom:6px;">Comparative Takeaway</div>
+        <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">
+          <b>Top 1Y Performer:</b> {best_1y['Ticker']} ({best_1y['1Y Return (%)']:+.2f}%) &nbsp;•&nbsp;
+          <b>Highest {forecast_days}d Projected Upside:</b> {best_fwd['Ticker']} ({best_fwd[f'{forecast_days}d Upside (%)']:+.2f}%) &nbsp;•&nbsp;
+          <b>Lowest 1Y Volatility:</b> {lowest_vol['Ticker']} ({lowest_vol['1Y Ann. Vol (%)']:.2f}%).
+        </div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+
+if st.session_state.comp_mode:
+  render_comparative_analysis_view()
+else:
+  live_forecast_panel()
