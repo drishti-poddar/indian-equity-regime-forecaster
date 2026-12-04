@@ -127,7 +127,7 @@ def simulate_regime_switching_paths(
   sec_log_ret[:, 1:] = (
       (sec_mu - 0.5 * sec_vol**2) * dt + sec_vol * np.sqrt(dt) * z_sec[:, 1:]
   )
-  _ = sec_spot  # retained for explicit API clarity
+  _ = sec_spot
 
   paths = np.zeros((n_paths, n_steps + 1))
   paths[:, 0] = s0
@@ -172,13 +172,25 @@ def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
   return df.dropna()
 
 
+@st.cache_data(ttl=60)
+def load_intraday_series(ticker: str) -> pd.DataFrame:
+  """Fetches recent intraday bars so real-time movement is visible."""
+  try:
+    intra = yf.Ticker(ticker).history(period="5d", interval="15m")[["Close"]].dropna()
+    if not intra.empty:
+      intra.index = pd.to_datetime(intra.index).tz_localize(None)
+      return intra.tail(48)
+  except Exception:
+    pass
+  return pd.DataFrame(columns=["Close"])
+
+
 def compute_past_2025_to_2026_audit(
     panel: pd.DataFrame,
     cal: dict,
     current_spot: float,
     cutoff_date: str = "2025-12-04",
 ) -> dict | None:
-  """Simulates what the model projected on Dec 4, 2025 for ~1 year ahead and compares to today."""
   pre = panel[panel.index <= cutoff_date]
   post = panel[panel.index > cutoff_date]
   if pre.empty or len(pre) < 60:
@@ -384,8 +396,8 @@ available_tickers = sorted(
 
 st.sidebar.header("Model & Stream Settings")
 default_idx = (
-    available_tickers.index("HEROMOTOCO.NS")
-    if "HEROMOTOCO.NS" in available_tickers
+    available_tickers.index("AXISBANK.NS")
+    if "AXISBANK.NS" in available_tickers
     else 0
 )
 selected_ticker = st.sidebar.selectbox(
@@ -405,7 +417,12 @@ forecast_days = st.sidebar.slider(
     "2027 Forecast Horizon (Trading Days)", 30, 252, 252
 )
 n_paths = st.sidebar.selectbox("Monte Carlo Paths", [1000, 2000, 3000], index=1)
-show_past_audit = st.sidebar.checkbox("Show Dec 2025 -> Dec 2026 Past Forecast", value=True)
+show_past_audit = st.sidebar.checkbox(
+    "Show Dec 2025 -> Dec 2026 Past Forecast", value=True
+)
+show_intraday_stream = st.sidebar.checkbox(
+    "Show Recent Intraday Price Line", value=True
+)
 
 st.sidebar.subheader("Signal Reaction Weights")
 news_weight = st.sidebar.slider("News Sensitivity Multiplier", 0.0, 2.5, 1.0, 0.1)
@@ -431,6 +448,8 @@ if "prev_spot" not in st.session_state:
   st.session_state.prev_spot = None
 if "prev_median" not in st.session_state:
   st.session_state.prev_median = None
+if "live_ticks" not in st.session_state:
+  st.session_state.live_ticks = {}
 
 
 @st.fragment(run_every=f"{refresh_sec}s")
@@ -439,6 +458,13 @@ def live_forecast_panel():
   fallback_spot = float(clean["stock"].iloc[-1])
   spot = fetch_live_spot(ticker, fallback_spot)
   sec_spot = float(clean["sector"].iloc[-1])
+
+  # Record live poll tick history for this ticker
+  tick_list = st.session_state.live_ticks.setdefault(ticker, [])
+  now_ts = pd.Timestamp.now()
+  if not tick_list or abs(tick_list[-1][1] - spot) > 1e-6 or (now_ts - tick_list[-1][0]).total_seconds() >= refresh_sec:
+    tick_list.append((now_ts, spot))
+    st.session_state.live_ticks[ticker] = tick_list[-60:]
 
   vol_1y = float(clean["stock_ret"].std() * np.sqrt(252))
   vol_10d = float(clean["stock_ret"].tail(10).std() * np.sqrt(252))
@@ -535,7 +561,6 @@ def live_forecast_panel():
   sec_mu = float(clean["sec_ret"].mean() * 252) * 0.5
   sec_vol = float(clean["sec_ret"].std() * np.sqrt(252))
 
-  # Forward 2027 simulation starting from today's live spot
   fwd_paths = simulate_regime_switching_paths(
       s0=spot,
       sec_spot=sec_spot,
@@ -577,7 +602,7 @@ def live_forecast_panel():
   st.session_state.prev_spot = spot
   st.session_state.prev_median = med_2027
 
-  # Top KPI Row: Current Spot, Past Dec-2025 Forecast, Deviation, and 2027 Forecast
+  # Top KPI Row
   c1, c2, c3, c4, c5, c6 = st.columns(6)
   c1.metric("Current Spot (Dec 2026)", f"₹{spot:,.2f}", f"{spot_delta:+.2f}")
   if audit is not None:
@@ -589,7 +614,7 @@ def live_forecast_panel():
     c3.metric(
         "Past Forecast Deviation",
         f"{audit['dev_pct']:+.1f}%",
-        f"₹{audit['dev_abs']:+,.2f} ({'In 80% Cone' if audit['in_cone'] else 'Outside Cone'})",
+        f"₹{audit['dev_abs']:+,.2f} ({'In Cone' if audit['in_cone'] else 'Outside'})",
     )
   else:
     c2.metric("Dec 2025 Past Target", "Hidden", "")
@@ -617,33 +642,22 @@ def live_forecast_panel():
       f"News: {avg_news_sent:+.2f}",
   )
 
-  # Unified Chart: Historical Actuals + Dec 2025 Past Forecast + 2027 Forward Forecast
-  hist_tail = clean.tail(420)
+  # Polished Unified Chart
+  hist_tail = clean.tail(360)
   last_hist_dt = hist_tail.index[-1]
   fwd_dates = pd.bdate_range(start=last_hist_dt, periods=len(p50))
 
   fig = go.Figure()
 
-  # Actual historical price
-  fig.add_trace(
-      go.Scatter(
-          x=hist_tail.index,
-          y=hist_tail["stock"],
-          mode="lines",
-          line=dict(color="#1f77b4", width=2.2),
-          name="Actual Price History",
-      )
-  )
-
-  # Past prediction made around Dec 4, 2025 -> Dec 2026
   if audit is not None:
     fig.add_trace(
         go.Scatter(
             x=np.concatenate([audit["dates"], audit["dates"][::-1]]),
             y=np.concatenate([audit["p90"], audit["p10"][::-1]]),
             fill="toself",
-            fillcolor="rgba(255, 165, 0, 0.14)",
-            line=dict(color="rgba(255,255,255,0)"),
+            fillcolor="rgba(245, 158, 11, 0.12)",
+            line=dict(color="rgba(0,0,0,0)"),
+            hoverinfo="skip",
             name="Dec 2025 Past 80% Cone",
         )
     )
@@ -652,20 +666,20 @@ def live_forecast_panel():
             x=audit["dates"],
             y=audit["p50"],
             mode="lines",
-            line=dict(color="#ff9900", width=2.0, dash="dot"),
-            name=f"Dec 2025 Past Target (₹{audit['past_target_med']:,.2f})",
+            line=dict(color="#f59e0b", width=2.0, dash="dot"),
+            name=f"Dec 2025 Target (₹{audit['past_target_med']:,.2f})",
         )
     )
 
-  # Forward 2027 forecast cone & median
   fig.add_trace(
       go.Scatter(
           x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
           y=np.concatenate([p90, p10[::-1]]),
           fill="toself",
-          fillcolor="rgba(148, 103, 189, 0.18)",
-          line=dict(color="rgba(255,255,255,0)"),
-          name="2027 80% Cone (10th–90th)",
+          fillcolor="rgba(139, 92, 246, 0.16)",
+          line=dict(color="rgba(0,0,0,0)"),
+          hoverinfo="skip",
+          name="2027 80% Cone",
       )
   )
   fig.add_trace(
@@ -673,9 +687,10 @@ def live_forecast_panel():
           x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
           y=np.concatenate([p75, p25[::-1]]),
           fill="toself",
-          fillcolor="rgba(148, 103, 189, 0.30)",
-          line=dict(color="rgba(255,255,255,0)"),
-          name="2027 50% Cone (25th–75th)",
+          fillcolor="rgba(139, 92, 246, 0.28)",
+          line=dict(color="rgba(0,0,0,0)"),
+          hoverinfo="skip",
+          name="2027 50% Cone",
       )
   )
   fig.add_trace(
@@ -683,21 +698,108 @@ def live_forecast_panel():
           x=fwd_dates,
           y=p50,
           mode="lines",
-          line=dict(color="#9467bd", width=2.5, dash="dash"),
-          name=f"2027 Median Forecast (₹{med_2027:,.2f})",
+          line=dict(color="#a78bfa", width=2.6, dash="dash"),
+          name=f"2027 Median (₹{med_2027:,.2f})",
+      )
+  )
+
+  # Actual daily price line
+  fig.add_trace(
+      go.Scatter(
+          x=hist_tail.index,
+          y=hist_tail["stock"],
+          mode="lines",
+          line=dict(color="#38bdf8", width=2.4),
+          name="Actual Price",
+      )
+  )
+
+  # Live spot anchor marker at current price
+  fig.add_trace(
+      go.Scatter(
+          x=[last_hist_dt],
+          y=[spot],
+          mode="markers",
+          marker=dict(
+              color="#34d399",
+              size=10,
+              line=dict(color="#064e3b", width=2),
+          ),
+          name=f"Live Spot (₹{spot:,.2f})",
       )
   )
 
   fig.update_layout(
-      height=440,
-      margin=dict(l=20, r=20, t=30, b=20),
-      xaxis_title="Date (Historical -> 2027 Projection)",
-      yaxis_title="Share Price (₹)",
+      height=450,
+      paper_bgcolor="rgba(0,0,0,0)",
+      plot_bgcolor="rgba(17, 24, 39, 0.45)",
+      font=dict(color="#e5e7eb", size=12),
+      margin=dict(l=15, r=15, t=45, b=15),
+      xaxis=dict(
+          title="Timeline (Historical Actuals -> Dec 2025 Audit -> 2027 Projection)",
+          showgrid=True,
+          gridcolor="rgba(148, 163, 184, 0.12)",
+          zeroline=False,
+      ),
+      yaxis=dict(
+          title="Share Price (₹)",
+          showgrid=True,
+          gridcolor="rgba(148, 163, 184, 0.12)",
+          zeroline=False,
+      ),
+      legend=dict(
+          orientation="h",
+          yanchor="bottom",
+          y=1.02,
+          xanchor="left",
+          x=0,
+          bgcolor="rgba(0,0,0,0)",
+          font=dict(size=11),
+      ),
       hovermode="x unified",
   )
   st.plotly_chart(fig, width="stretch")
 
-  # Middle Row: Fundamentals & Technicals + 8 Global/Commodity Drivers + Live News
+  # Real-Time Intraday Price Movement Strip
+  if show_intraday_stream:
+    intra = load_intraday_series(ticker)
+    if not intra.empty:
+      intra_fig = go.Figure()
+      intra_fig.add_trace(
+          go.Scatter(
+              x=intra.index,
+              y=intra["Close"],
+              mode="lines+markers",
+              line=dict(color="#34d399", width=2),
+              marker=dict(size=4),
+              fill="tozeroy",
+              fillcolor="rgba(52, 211, 153, 0.10)",
+              name=f"{ticker} 15m Price",
+          )
+      )
+      y_min = float(intra["Close"].min()) * 0.995
+      y_max = float(intra["Close"].max()) * 1.005
+      intra_fig.update_layout(
+          height=175,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(17, 24, 39, 0.45)",
+          font=dict(color="#e5e7eb", size=11),
+          margin=dict(l=15, r=15, t=28, b=10),
+          title=dict(
+              text=f"Real-Time Price Movement ({ticker} — Latest: ₹{spot:,.2f})",
+              font=dict(size=13),
+          ),
+          xaxis=dict(showgrid=True, gridcolor="rgba(148, 163, 184, 0.12)"),
+          yaxis=dict(
+              range=[y_min, y_max],
+              showgrid=True,
+              gridcolor="rgba(148, 163, 184, 0.12)",
+          ),
+          hovermode="x unified",
+      )
+      st.plotly_chart(intra_fig, width="stretch")
+
+  # Bottom 3-Column Signals & News Panel
   col_left, col_mid, col_right = st.columns([1.0, 1.1, 1.5])
 
   with col_left:
