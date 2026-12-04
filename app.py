@@ -25,7 +25,7 @@ except ImportError:
 
 
 st.set_page_config(
-    page_title="Live Quant Regime & News Forecaster",
+    page_title="Live Multi-Factor Quant Regime Forecaster",
     layout="wide",
 )
 
@@ -103,9 +103,11 @@ def get_sentiment_analyzer() -> SentimentIntensityAnalyzer:
   return sa
 
 
-def simulate_regime_switching_sector_paths(
+def simulate_regime_switching_paths(
     s0: float,
-    sector_paths: np.ndarray,
+    sec_spot: float,
+    sec_mu: float,
+    sec_vol: float,
     sector_beta: float,
     normal_mu: float,
     normal_vol: float,
@@ -114,18 +116,24 @@ def simulate_regime_switching_sector_paths(
     stress_prob_init: float = 0.20,
     p_stay_normal: float = 0.95,
     p_stay_stress: float = 0.85,
+    n_steps: int = 252,
+    n_paths: int = 2000,
     dt: float = 1 / 252,
     seed: int = 42,
 ) -> np.ndarray:
   rng = np.random.default_rng(seed)
-  n_paths, n_steps = sector_paths.shape
-  sec_log_ret = np.diff(np.log(sector_paths), axis=1, prepend=0.0)
+  z_sec = rng.normal(0.0, 1.0, size=(n_paths, n_steps + 1))
+  sec_log_ret = np.zeros((n_paths, n_steps + 1))
+  sec_log_ret[:, 1:] = (
+      (sec_mu - 0.5 * sec_vol**2) * dt + sec_vol * np.sqrt(dt) * z_sec[:, 1:]
+  )
+  _ = sec_spot  # retained for explicit API clarity
 
-  stock_paths = np.zeros((n_paths, n_steps))
-  stock_paths[:, 0] = s0
+  paths = np.zeros((n_paths, n_steps + 1))
+  paths[:, 0] = s0
   regimes = (rng.random(n_paths) < stress_prob_init).astype(int)
 
-  for t in range(1, n_steps):
+  for t in range(1, n_steps + 1):
     u = rng.random(n_paths)
     next_regimes = regimes.copy()
     norm_mask = regimes == 0
@@ -144,48 +152,170 @@ def simulate_regime_switching_sector_paths(
         + vol_t * np.sqrt(dt) * idio
         + sector_beta * sec_log_ret[:, t]
     )
-    stock_paths[:, t] = stock_paths[:, t - 1] * np.exp(step_ret)
+    paths[:, t] = paths[:, t - 1] * np.exp(step_ret)
 
-  return stock_paths
+  return paths
 
 
 @st.cache_data(ttl=300)
-def load_calibration_data(ticker: str, sector: str) -> pd.DataFrame:
-  stock_hist = yf.Ticker(ticker).history(period="1y")["Close"].dropna()
-  sec_hist = yf.Ticker(sector).history(period="1y")["Close"].dropna()
+def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
+  stock_df = yf.Ticker(ticker).history(period="3y")[["Close", "Volume"]].dropna()
+  sec_hist = yf.Ticker(sector).history(period="3y")["Close"].dropna()
   df = (
-      stock_hist.to_frame("stock")
+      stock_df.rename(columns={"Close": "stock", "Volume": "volume"})
       .join(sec_hist.to_frame("sector"), how="inner")
       .dropna()
   )
+  df.index = pd.to_datetime(df.index).tz_localize(None)
   df["stock_ret"] = np.log(df["stock"] / df["stock"].shift(1))
   df["sec_ret"] = np.log(df["sector"] / df["sector"].shift(1))
   return df.dropna()
 
 
+def compute_past_2025_to_2026_audit(
+    panel: pd.DataFrame,
+    cal: dict,
+    current_spot: float,
+    cutoff_date: str = "2025-12-04",
+) -> dict | None:
+  """Simulates what the model projected on Dec 4, 2025 for ~1 year ahead and compares to today."""
+  pre = panel[panel.index <= cutoff_date]
+  post = panel[panel.index > cutoff_date]
+  if pre.empty or len(pre) < 60:
+    return None
+
+  as_of_dt = pre.index[-1]
+  s0_past = float(pre["stock"].iloc[-1])
+  sec0_past = float(pre["sector"].iloc[-1])
+  n_steps_past = max(len(post), 252)
+
+  vol_pre = float(pre["stock_ret"].std() * np.sqrt(252))
+  sec_mu_pre = float(pre["sec_ret"].mean() * 252) * 0.5
+  sec_vol_pre = float(pre["sec_ret"].std() * np.sqrt(252))
+
+  norm_mu = float(cal.get("normal_mu_ann", 0.11))
+  norm_vol = float(cal.get("normal_vol_ann", vol_pre * 0.85))
+  stress_mu = float(cal.get("stress_mu_ann", -0.14))
+  stress_vol = float(cal.get("stress_vol_ann", vol_pre * 1.35))
+  p_nn = float(cal.get("p_stay_normal", 0.95))
+  p_ss = float(cal.get("p_stay_stress", 0.85))
+  p_stress0 = float(cal.get("latest_smoothed_stress_prob", 0.20))
+  beta = float(cal.get("sector_beta", 1.0))
+
+  past_paths = simulate_regime_switching_paths(
+      s0=s0_past,
+      sec_spot=sec0_past,
+      sec_mu=sec_mu_pre,
+      sec_vol=sec_vol_pre,
+      sector_beta=beta,
+      normal_mu=norm_mu,
+      normal_vol=norm_vol,
+      stress_mu=stress_mu,
+      stress_vol=stress_vol,
+      stress_prob_init=p_stress0,
+      p_stay_normal=p_nn,
+      p_stay_stress=p_ss,
+      n_steps=n_steps_past,
+      n_paths=1500,
+      seed=20251204,
+  )
+
+  p10, p50, p90 = np.percentile(past_paths, [10, 50, 90], axis=0)
+  cmp_idx = min(len(post), len(p50) - 1) if len(post) > 0 else len(p50) - 1
+  past_target_med = float(p50[cmp_idx])
+  past_target_p10 = float(p10[cmp_idx])
+  past_target_p90 = float(p90[cmp_idx])
+
+  dev_abs = current_spot - past_target_med
+  dev_pct = (dev_abs / max(past_target_med, 1e-6)) * 100.0
+  in_cone = (past_target_p10 <= current_spot) and (current_spot <= past_target_p90)
+
+  future_dates = pd.bdate_range(start=as_of_dt, periods=len(p50))
+  return {
+      "as_of_date": as_of_dt.strftime("%Y-%m-%d"),
+      "past_spot": s0_past,
+      "past_target_med": past_target_med,
+      "past_target_p10": past_target_p10,
+      "past_target_p90": past_target_p90,
+      "dev_abs": dev_abs,
+      "dev_pct": dev_pct,
+      "in_cone": in_cone,
+      "dates": future_dates,
+      "p10": p10,
+      "p50": p50,
+      "p90": p90,
+  }
+
+
+def compute_technical_state(clean: pd.DataFrame, spot: float) -> dict:
+  closes = clean["stock"]
+  delta = closes.diff()
+  gain = delta.clip(lower=0).rolling(14).mean()
+  loss = (-delta.clip(upper=0)).rolling(14).mean()
+  rs = gain / loss.replace(0, np.nan)
+  rsi_series = 100.0 - (100.0 / (1.0 + rs))
+  rsi_14 = (
+      float(rsi_series.iloc[-1]) if not np.isnan(rsi_series.iloc[-1]) else 50.0
+  )
+
+  sma_200 = float(closes.rolling(min(200, len(closes))).mean().iloc[-1])
+  dma_200_gap = (spot / max(sma_200, 1e-6)) - 1.0
+
+  vol_5d = float(clean["volume"].tail(5).mean())
+  vol_60d = float(clean["volume"].tail(60).mean())
+  vol_surge = vol_5d / max(vol_60d, 1.0)
+
+  rsi_tilt = -((rsi_14 - 50.0) / 50.0) * 0.025
+  trend_tilt = float(np.clip(dma_200_gap * 0.15, -0.025, 0.025))
+  tech_drift_adj = float(np.clip(rsi_tilt + trend_tilt, -0.04, 0.04))
+
+  return {
+      "rsi_14": rsi_14,
+      "sma_200": sma_200,
+      "dma_200_gap": dma_200_gap,
+      "vol_surge": vol_surge,
+      "tech_drift_adj": tech_drift_adj,
+  }
+
+
 @st.cache_data(ttl=120)
 def fetch_live_macro_signals() -> dict:
   macro_syms = {
-      "vix": "^INDIAVIX",
-      "usdinr": "INR=X",
-      "crude": "CL=F",
-      "us10y": "^TNX",
+      "vix": ("^INDIAVIX", "India VIX", ""),
+      "usdinr": ("INR=X", "USD / INR", "₹"),
+      "crude": ("CL=F", "WTI Crude Oil", "$"),
+      "us10y": ("^TNX", "US 10Y Yield", ""),
+      "gold": ("GC=F", "Gold Futures", "$"),
+      "copper": ("HG=F", "Copper Futures", "$"),
+      "dxy": ("DX-Y.NYB", "US Dollar Index", ""),
+      "sp500": ("^GSPC", "S&P 500", ""),
   }
   out = {}
-  for key, sym in macro_syms.items():
+  for key, (sym, label, prefix) in macro_syms.items():
     try:
       hist = yf.Ticker(sym).history(period="1mo")["Close"].dropna()
       latest = float(hist.iloc[-1])
       prev = float(hist.iloc[-6]) if len(hist) >= 6 else float(hist.iloc[0])
       if key == "vix":
         chg = (latest - prev) / 100.0
-        pct_5d = ((latest / prev) - 1.0) * 100.0
       else:
         chg = float(np.log(latest / prev))
-        pct_5d = ((latest / prev) - 1.0) * 100.0
-      out[key] = {"level": latest, "chg_5d": chg, "pct_5d": pct_5d}
+      pct_5d = ((latest / prev) - 1.0) * 100.0
+      out[key] = {
+          "label": label,
+          "prefix": prefix,
+          "level": latest,
+          "chg_5d": chg,
+          "pct_5d": pct_5d,
+      }
     except Exception:
-      out[key] = {"level": np.nan, "chg_5d": 0.0, "pct_5d": 0.0}
+      out[key] = {
+          "label": label,
+          "prefix": prefix,
+          "level": np.nan,
+          "chg_5d": 0.0,
+          "pct_5d": 0.0,
+      }
   return out
 
 
@@ -198,19 +328,22 @@ def fetch_live_news_signals(ticker: str) -> tuple[float, list[dict]]:
   try:
     for item in yf.Ticker(ticker).news[:10]:
       title = item.get("title") or item.get("content", {}).get("title", "")
-      link = item.get("link") or item.get("content", {}).get("canonicalUrl", {}).get("url", "")
+      link = (
+          item.get("link")
+          or item.get("content", {}).get("canonicalUrl", {}).get("url", "")
+      )
       if title:
         headlines.append((title.strip(), link, "Yahoo Finance"))
   except Exception:
     pass
 
   try:
-    rss_url = (
-        f"https://news.google.com/rss/search?q={clean_name}+NSE+stock&hl=en-IN&gl=IN&ceid=IN:en"
-    )
+    rss_url = f"https://news.google.com/rss/search?q={clean_name}+NSE+stock&hl=en-IN&gl=IN&ceid=IN:en"
     feed = feedparser.parse(rss_url)
     for entry in feed.entries[:10]:
-      headlines.append((entry.title.strip(), getattr(entry, "link", ""), "Google News"))
+      headlines.append(
+          (entry.title.strip(), getattr(entry, "link", ""), "Google News")
+      )
   except Exception:
     pass
 
@@ -251,8 +384,8 @@ available_tickers = sorted(
 
 st.sidebar.header("Model & Stream Settings")
 default_idx = (
-    available_tickers.index("LEMONTREE.NS")
-    if "LEMONTREE.NS" in available_tickers
+    available_tickers.index("HEROMOTOCO.NS")
+    if "HEROMOTOCO.NS" in available_tickers
     else 0
 )
 selected_ticker = st.sidebar.selectbox(
@@ -269,18 +402,22 @@ is_calibrated = bool(cal)
 
 refresh_sec = st.sidebar.slider("Live Poll Interval (seconds)", 5, 60, 15)
 forecast_days = st.sidebar.slider(
-    "Forecast Horizon (Trading Days)", 30, 252, 252
+    "2027 Forecast Horizon (Trading Days)", 30, 252, 252
 )
 n_paths = st.sidebar.selectbox("Monte Carlo Paths", [1000, 2000, 3000], index=1)
+show_past_audit = st.sidebar.checkbox("Show Dec 2025 -> Dec 2026 Past Forecast", value=True)
 
 st.sidebar.subheader("Signal Reaction Weights")
 news_weight = st.sidebar.slider("News Sensitivity Multiplier", 0.0, 2.5, 1.0, 0.1)
-macro_weight = st.sidebar.slider("Macro Sensitivity Multiplier", 0.0, 2.5, 1.0, 0.1)
+macro_weight = st.sidebar.slider("Macro/Commodity Multiplier", 0.0, 2.5, 1.0, 0.1)
+tech_fund_weight = st.sidebar.slider(
+    "Fundamental & Tech Weight", 0.0, 2.5, 1.0, 0.1
+)
 manual_drift_shift = st.sidebar.slider(
     "Manual Drift Override (ann.)", -0.20, 0.20, 0.00, 0.01
 )
 
-st.title("Real-Time News, Macro & Regime-Switching Forecaster")
+st.title("Past vs. Present Deviation & 2027 Regime Forecaster")
 badge_txt = (
     f"Calibrated Model ({len(trained_tickers)} stocks trained)"
     if is_calibrated
@@ -298,7 +435,7 @@ if "prev_median" not in st.session_state:
 
 @st.fragment(run_every=f"{refresh_sec}s")
 def live_forecast_panel():
-  clean = load_calibration_data(ticker, sector)
+  clean = load_history_panel(ticker, sector)
   fallback_spot = float(clean["stock"].iloc[-1])
   spot = fetch_live_spot(ticker, fallback_spot)
   sec_spot = float(clean["sector"].iloc[-1])
@@ -307,7 +444,10 @@ def live_forecast_panel():
   vol_10d = float(clean["stock_ret"].tail(10).std() * np.sqrt(252))
   vol_ratio = vol_10d / max(vol_1y, 1e-6)
 
-  # Base parameters from trained model (or live fallback)
+  tech = compute_technical_state(clean, spot)
+  fund = cal.get("fundamentals", {})
+  fund_tilt = float(fund.get("fundamental_drift_tilt", 0.0))
+
   base_norm_mu = float(cal.get("normal_mu_ann", 0.11))
   base_norm_vol = float(cal.get("normal_vol_ann", vol_1y * 0.85))
   base_stress_mu = float(cal.get("stress_mu_ann", -0.14))
@@ -324,60 +464,83 @@ def live_forecast_panel():
       )
   )
 
-  # Live Macro & News Signals
   macro = fetch_live_macro_signals()
   avg_news_sent, headlines = fetch_live_news_signals(ticker)
 
   macro_betas = cal.get(
       "macro_betas",
-      {"vix_chg": -0.15, "usdinr_ret": -0.10, "crude_ret": -0.05, "us10y_ret": -0.05},
+      {
+          "vix_chg": -0.15,
+          "usdinr_ret": -0.10,
+          "crude_ret": -0.05,
+          "us10y_ret": -0.05,
+          "gold_ret": 0.0,
+          "copper_ret": 0.0,
+          "dxy_ret": -0.05,
+          "sp500_ret": 0.08,
+      },
   )
-  macro_drift_impact = macro_weight * (
-      macro_betas.get("vix_chg", 0.0) * macro["vix"]["chg_5d"] * 12.0
-      + macro_betas.get("usdinr_ret", 0.0) * macro["usdinr"]["chg_5d"] * 12.0
-      + macro_betas.get("crude_ret", 0.0) * macro["crude"]["chg_5d"] * 12.0
-      + macro_betas.get("us10y_ret", 0.0) * macro["us10y"]["chg_5d"] * 12.0
+  beta_key_map = {
+      "vix": "vix_chg",
+      "usdinr": "usdinr_ret",
+      "crude": "crude_ret",
+      "us10y": "us10y_ret",
+      "gold": "gold_ret",
+      "copper": "copper_ret",
+      "dxy": "dxy_ret",
+      "sp500": "sp500_ret",
+  }
+  macro_drift_impact = macro_weight * sum(
+      macro_betas.get(b_key, 0.0) * macro[m_key]["chg_5d"] * 12.0
+      for m_key, b_key in beta_key_map.items()
   )
 
   news_sens = float(cal.get("news_drift_sensitivity", 0.10))
   news_drift_impact = news_weight * news_sens * avg_news_sent
+  fund_tech_impact = tech_fund_weight * (fund_tilt + tech["tech_drift_adj"])
 
   total_drift_adj = float(
-      np.clip(macro_drift_impact + news_drift_impact + manual_drift_shift, -0.35, 0.35)
+      np.clip(
+          macro_drift_impact
+          + news_drift_impact
+          + fund_tech_impact
+          + manual_drift_shift,
+          -0.40,
+          0.40,
+      )
   )
   adj_norm_mu = base_norm_mu + total_drift_adj
   adj_stress_mu = base_stress_mu + total_drift_adj * 0.75
 
-  # Dynamic stress probability driven by VIX, Vol Ratio, and negative news
   vix_level = macro["vix"]["level"]
-  vix_stress_boost = max((vix_level - 15.0) * 0.02, 0.0) if not np.isnan(vix_level) else 0.0
+  vix_stress_boost = (
+      max((vix_level - 15.0) * 0.02, 0.0) if not np.isnan(vix_level) else 0.0
+  )
   news_stress_boost = max(-avg_news_sent * 0.25 * news_weight, 0.0)
   vol_stress_boost = max(vol_ratio - 1.0, 0.0) * 0.55
   base_stress_prob = float(cal.get("latest_smoothed_stress_prob", 0.20))
 
   stress_prob_init = float(
       np.clip(
-          base_stress_prob + vix_stress_boost + news_stress_boost + vol_stress_boost,
+          base_stress_prob
+          + vix_stress_boost
+          + news_stress_boost
+          + vol_stress_boost,
           0.10,
           0.90,
       )
   )
 
   dt = 1 / 252
-  t_horizon = forecast_days / 252
   sec_mu = float(clean["sec_ret"].mean() * 252) * 0.5
   sec_vol = float(clean["sec_ret"].std() * np.sqrt(252))
 
-  sec_paths = np.array([
-      GeometricBrownianMotion(
-          sec_spot, sec_mu, sec_vol, dt, t_horizon
-      ).simulated_path
-      for _ in range(n_paths)
-  ])
-
-  paths = simulate_regime_switching_sector_paths(
+  # Forward 2027 simulation starting from today's live spot
+  fwd_paths = simulate_regime_switching_paths(
       s0=spot,
-      sector_paths=sec_paths,
+      sec_spot=sec_spot,
+      sec_mu=sec_mu,
+      sec_vol=sec_vol,
       sector_beta=sector_beta,
       normal_mu=adj_norm_mu,
       normal_vol=base_norm_vol,
@@ -386,12 +549,20 @@ def live_forecast_panel():
       stress_prob_init=stress_prob_init,
       p_stay_normal=p_stay_normal,
       p_stay_stress=p_stay_stress,
+      n_steps=forecast_days,
+      n_paths=n_paths,
       dt=dt,
       seed=int(time.time()) % 100000,
   )
 
-  p10, p25, p50, p75, p90 = np.percentile(paths, [10, 25, 50, 75, 90], axis=0)
-  med_end = float(p50[-1])
+  p10, p25, p50, p75, p90 = np.percentile(fwd_paths, [10, 25, 50, 75, 90], axis=0)
+  med_2027 = float(p50[-1])
+
+  audit = (
+      compute_past_2025_to_2026_audit(clean, cal, spot, cutoff_date="2025-12-04")
+      if show_past_audit
+      else None
+  )
 
   spot_delta = (
       0.0
@@ -401,21 +572,38 @@ def live_forecast_panel():
   med_delta = (
       0.0
       if st.session_state.prev_median is None
-      else med_end - st.session_state.prev_median
+      else med_2027 - st.session_state.prev_median
   )
   st.session_state.prev_spot = spot
-  st.session_state.prev_median = med_end
+  st.session_state.prev_median = med_2027
 
-  # Top KPI Row
+  # Top KPI Row: Current Spot, Past Dec-2025 Forecast, Deviation, and 2027 Forecast
   c1, c2, c3, c4, c5, c6 = st.columns(6)
-  c1.metric("Live Spot Price", f"₹{spot:,.2f}", f"{spot_delta:+.2f}")
-  c2.metric(
-      f"{forecast_days}d Median Target", f"₹{med_end:,.2f}", f"{med_delta:+.2f}"
+  c1.metric("Current Spot (Dec 2026)", f"₹{spot:,.2f}", f"{spot_delta:+.2f}")
+  if audit is not None:
+    c2.metric(
+        "Dec 2025 Past Target",
+        f"₹{audit['past_target_med']:,.2f}",
+        f"From ₹{audit['past_spot']:,.0f}",
+    )
+    c3.metric(
+        "Past Forecast Deviation",
+        f"{audit['dev_pct']:+.1f}%",
+        f"₹{audit['dev_abs']:+,.2f} ({'In 80% Cone' if audit['in_cone'] else 'Outside Cone'})",
+    )
+  else:
+    c2.metric("Dec 2025 Past Target", "Hidden", "")
+    c3.metric("Past Forecast Deviation", "Hidden", "")
+
+  c4.metric(
+      f"2027 Median ({forecast_days}d)",
+      f"₹{med_2027:,.2f}",
+      f"{med_delta:+.2f}",
   )
-  c3.markdown(
+  c5.markdown(
       f"""
       <div style="line-height:1.25;">
-        <div style="font-size:0.82rem; color:#9ca3af;">80% Range (10th–90th)</div>
+        <div style="font-size:0.82rem; color:#9ca3af;">2027 80% Range</div>
         <div style="font-size:1.15rem; font-weight:600; margin-top:4px;">
           ₹{p10[-1]:,.0f} – ₹{p90[-1]:,.0f}
         </div>
@@ -423,106 +611,177 @@ def live_forecast_panel():
       """,
       unsafe_allow_html=True,
   )
-  c4.metric(
-      "Live News Sentiment",
-      f"{avg_news_sent:+.2f}",
-      f"Drift Impact: {news_drift_impact:+.1%}",
-  )
-  c5.metric(
-      "Macro Drift Shift",
-      f"{macro_drift_impact:+.1%}",
-      f"VIX: {vix_level:.1f}" if not np.isnan(vix_level) else "VIX: N/A",
-  )
   c6.metric(
       "Reactive Stress Prob",
       f"{stress_prob_init:.1%}",
-      f"Sector Beta: {sector_beta:.2f}",
+      f"News: {avg_news_sent:+.2f}",
   )
 
-  # Fan Chart
-  days = np.arange(len(p50))
+  # Unified Chart: Historical Actuals + Dec 2025 Past Forecast + 2027 Forward Forecast
+  hist_tail = clean.tail(420)
+  last_hist_dt = hist_tail.index[-1]
+  fwd_dates = pd.bdate_range(start=last_hist_dt, periods=len(p50))
+
   fig = go.Figure()
+
+  # Actual historical price
   fig.add_trace(
       go.Scatter(
-          x=np.concatenate([days, days[::-1]]),
+          x=hist_tail.index,
+          y=hist_tail["stock"],
+          mode="lines",
+          line=dict(color="#1f77b4", width=2.2),
+          name="Actual Price History",
+      )
+  )
+
+  # Past prediction made around Dec 4, 2025 -> Dec 2026
+  if audit is not None:
+    fig.add_trace(
+        go.Scatter(
+            x=np.concatenate([audit["dates"], audit["dates"][::-1]]),
+            y=np.concatenate([audit["p90"], audit["p10"][::-1]]),
+            fill="toself",
+            fillcolor="rgba(255, 165, 0, 0.14)",
+            line=dict(color="rgba(255,255,255,0)"),
+            name="Dec 2025 Past 80% Cone",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=audit["dates"],
+            y=audit["p50"],
+            mode="lines",
+            line=dict(color="#ff9900", width=2.0, dash="dot"),
+            name=f"Dec 2025 Past Target (₹{audit['past_target_med']:,.2f})",
+        )
+    )
+
+  # Forward 2027 forecast cone & median
+  fig.add_trace(
+      go.Scatter(
+          x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
           y=np.concatenate([p90, p10[::-1]]),
           fill="toself",
-          fillcolor="rgba(148, 103, 189, 0.15)",
+          fillcolor="rgba(148, 103, 189, 0.18)",
           line=dict(color="rgba(255,255,255,0)"),
-          name="80% Cone (10th–90th)",
+          name="2027 80% Cone (10th–90th)",
       )
   )
   fig.add_trace(
       go.Scatter(
-          x=np.concatenate([days, days[::-1]]),
+          x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
           y=np.concatenate([p75, p25[::-1]]),
           fill="toself",
-          fillcolor="rgba(148, 103, 189, 0.28)",
+          fillcolor="rgba(148, 103, 189, 0.30)",
           line=dict(color="rgba(255,255,255,0)"),
-          name="50% Cone (25th–75th)",
+          name="2027 50% Cone (25th–75th)",
       )
   )
   fig.add_trace(
       go.Scatter(
-          x=days,
+          x=fwd_dates,
           y=p50,
           mode="lines",
           line=dict(color="#9467bd", width=2.5, dash="dash"),
-          name=f"Median Projection (₹{med_end:,.2f})",
+          name=f"2027 Median Forecast (₹{med_2027:,.2f})",
       )
   )
-  fig.add_hline(
-      y=spot,
-      line_dash="dot",
-      line_color="gray",
-      annotation_text=f"Spot: ₹{spot:,.2f}",
-  )
+
   fig.update_layout(
-      height=430,
+      height=440,
       margin=dict(l=20, r=20, t=30, b=20),
-      xaxis_title="Trading Days Ahead",
-      yaxis_title="Projected Share Price (₹)",
+      xaxis_title="Date (Historical -> 2027 Projection)",
+      yaxis_title="Share Price (₹)",
       hovermode="x unified",
   )
   st.plotly_chart(fig, width="stretch")
 
-  # Bottom Split: Live Macro Drivers + Live News Feed
-  col_left, col_right = st.columns([1, 2])
+  # Middle Row: Fundamentals & Technicals + 8 Global/Commodity Drivers + Live News
+  col_left, col_mid, col_right = st.columns([1.0, 1.1, 1.5])
+
   with col_left:
-    st.subheader("Live Macro Drivers (5D)")
-    macro_rows = [
+    st.subheader("Fundamentals & Technicals")
+    ft_rows = [
+        {"Metric": "14D RSI", "Value": f"{tech['rsi_14']:.1f}"},
+        {"Metric": "vs 200-DMA", "Value": f"{tech['dma_200_gap']:+.1%}"},
+        {"Metric": "5D / 60D Volume", "Value": f"{tech['vol_surge']:.2f}x"},
         {
-            "Driver": "India VIX",
-            "Level": f"{macro['vix']['level']:.2f}" if not np.isnan(macro["vix"]["level"]) else "N/A",
-            "5D Move": f"{macro['vix']['pct_5d']:+.2f}%",
+            "Metric": "ROE",
+            "Value": (
+                f"{fund['roe']:.1%}" if fund.get("roe") is not None else "N/A"
+            ),
         },
         {
-            "Driver": "USD / INR",
-            "Level": f"₹{macro['usdinr']['level']:.2f}" if not np.isnan(macro["usdinr"]["level"]) else "N/A",
-            "5D Move": f"{macro['usdinr']['pct_5d']:+.2f}%",
+            "Metric": "Profit Margin",
+            "Value": (
+                f"{fund['profit_margin']:.1%}"
+                if fund.get("profit_margin") is not None
+                else "N/A"
+            ),
         },
         {
-            "Driver": "Crude Oil (WTI)",
-            "Level": f"${macro['crude']['level']:.2f}" if not np.isnan(macro["crude"]["level"]) else "N/A",
-            "5D Move": f"{macro['crude']['pct_5d']:+.2f}%",
+            "Metric": "Trailing P/E",
+            "Value": (
+                f"{fund['trailing_pe']:.1f}x"
+                if fund.get("trailing_pe") is not None
+                else "N/A"
+            ),
         },
         {
-            "Driver": "US 10Y Yield",
-            "Level": f"{macro['us10y']['level']:.2f}%" if not np.isnan(macro["us10y"]["level"]) else "N/A",
-            "5D Move": f"{macro['us10y']['pct_5d']:+.2f}%",
+            "Metric": "Debt / Equity",
+            "Value": (
+                f"{fund['debt_to_equity']:.1f}"
+                if fund.get("debt_to_equity") is not None
+                else "N/A"
+            ),
         },
     ]
-    st.dataframe(pd.DataFrame(macro_rows), hide_index=True, use_container_width=True)
+    st.dataframe(pd.DataFrame(ft_rows), hide_index=True, use_container_width=True)
+
+  with col_mid:
+    st.subheader("Macro & Commodities (5D)")
+    macro_rows = []
+    for k in [
+        "vix",
+        "usdinr",
+        "crude",
+        "us10y",
+        "gold",
+        "copper",
+        "dxy",
+        "sp500",
+    ]:
+      item = macro[k]
+      lvl = (
+          f"{item['prefix']}{item['level']:,.2f}"
+          if not np.isnan(item["level"])
+          else "N/A"
+      )
+      macro_rows.append({
+          "Driver": item["label"],
+          "Level": lvl,
+          "5D Move": f"{item['pct_5d']:+.2f}%",
+      })
+    st.dataframe(
+        pd.DataFrame(macro_rows), hide_index=True, use_container_width=True
+    )
 
   with col_right:
     st.subheader(f"Live News & Event Feed ({ticker})")
     if not headlines:
       st.info("No recent headlines returned right now; using neutral news prior.")
     else:
-      for item in headlines[:6]:
+      for item in headlines[:7]:
         s = item["score"]
-        tag = "🟢 BULLISH" if s >= 0.15 else ("🔴 BEARISH" if s <= -0.15 else "⚪ NEUTRAL")
-        st.markdown(f"**{tag} (`{s:+.2f}`)** — {item['title']} *({item['source']})*")
+        tag = (
+            "🟢 BULLISH"
+            if s >= 0.15
+            else ("🔴 BEARISH" if s <= -0.15 else "⚪ NEUTRAL")
+        )
+        st.markdown(
+            f"**{tag} (`{s:+.2f}`)** — {item['title']} *({item['source']})*"
+        )
 
   st.caption(
       f"Last synced & simulated at {time.strftime('%Y-%m-%d %H:%M:%S')}"
