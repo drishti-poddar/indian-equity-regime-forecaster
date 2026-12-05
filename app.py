@@ -722,7 +722,7 @@ def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
   fallback["stock_ret"] = np.log(fallback["stock"] / fallback["stock"].shift(1))
   fallback["sec_ret"] = np.log(fallback["sector"] / fallback["sector"].shift(1))
   return fallback.dropna()
- @st.cache_data(ttl=120)
+@st.cache_data(ttl=120)
 def fetch_benchmark_snapshot() -> dict:
   snap = {
       "nifty": {"val": 24736.40, "chg": 1.26},
