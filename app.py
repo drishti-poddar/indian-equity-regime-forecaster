@@ -25,7 +25,7 @@ except ImportError:
 
 
 st.set_page_config(
-    page_title="Quant Regime Forecaster & Intraday Studio",
+    page_title="Indian Equity Regime Studio",
     page_icon="📈",
     layout="wide",
 )
@@ -34,19 +34,19 @@ st.markdown(
     """
     <style>
       .block-container {
-        padding-top: 1.5rem;
+        padding-top: 1.4rem;
         padding-bottom: 2.5rem;
       }
       .hero-banner {
-        background: linear-gradient(125deg, rgba(30, 41, 59, 0.92) 0%, rgba(49, 46, 129, 0.45) 55%, rgba(15, 23, 42, 0.95) 100%);
-        border: 1px solid rgba(139, 92, 246, 0.28);
+        background: linear-gradient(125deg, rgba(30, 41, 59, 0.94) 0%, rgba(49, 46, 129, 0.48) 55%, rgba(15, 23, 42, 0.96) 100%);
+        border: 1px solid rgba(139, 92, 246, 0.30);
         border-radius: 16px;
-        padding: 18px 22px;
-        margin-bottom: 14px;
+        padding: 20px 24px;
+        margin-bottom: 16px;
         box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
       }
       .hero-title {
-        font-size: 1.75rem;
+        font-size: 1.8rem;
         font-weight: 700;
         letter-spacing: -0.02em;
         color: #f8fafc;
@@ -54,8 +54,9 @@ st.markdown(
       }
       .hero-sub {
         color: #cbd5e1;
-        font-size: 0.92rem;
+        font-size: 0.94rem;
         margin-top: 6px;
+        line-height: 1.5;
       }
       div.stButton > button[kind="primary"] {
         background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
@@ -64,39 +65,29 @@ st.markdown(
         box-shadow: 0 6px 18px rgba(109, 40, 217, 0.35);
         font-weight: 600;
         border-radius: 10px;
-        transition: all 0.16s ease;
-      }
-      div.stButton > button[kind="primary"]:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 8px 22px rgba(124, 58, 237, 0.48);
       }
       div.stButton > button[kind="secondary"] {
-        background: rgba(30, 41, 59, 0.68);
+        background: rgba(30, 41, 59, 0.72);
         color: #cbd5e1;
         border: 1px solid rgba(148, 163, 184, 0.22);
         border-radius: 10px;
         font-weight: 500;
-        transition: all 0.16s ease;
-      }
-      div.stButton > button[kind="secondary"]:hover {
-        border-color: rgba(139, 92, 246, 0.55);
-        color: #f8fafc;
-        background: rgba(51, 65, 85, 0.8);
       }
       .insight-card {
-        background: linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.9));
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.80), rgba(15, 23, 42, 0.92));
         border: 1px solid rgba(148, 163, 184, 0.18);
         border-left: 4px solid #8b5cf6;
         border-radius: 12px;
         padding: 14px 18px;
-        margin-top: 8px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        margin-top: 10px;
+        margin-bottom: 10px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
       }
       .insight-card.pos { border-left-color: #10b981; }
       .insight-card.neg { border-left-color: #f43f5e; }
       .insight-card.warn { border-left-color: #f59e0b; }
       .news-pill {
-        background: rgba(30, 41, 59, 0.58);
+        background: rgba(30, 41, 59, 0.60);
         border: 1px solid rgba(148, 163, 184, 0.14);
         border-radius: 10px;
         padding: 10px 12px;
@@ -142,21 +133,23 @@ DEFAULT_SECTOR_MAP = {
     "BHARTIARTL.NS": "^NSEI",
 }
 
+PAGES = [
+    "Home",
+    "Stock Deep-Dive (Everything)",
+    "OG Regime Studio",
+    "Comparative Analysis",
+]
+
 
 @st.cache_data
 def load_trained_params(path: str = "calibrated_params.json") -> dict:
-  p = Path(path)
-  if p.exists():
-    try:
-      return json.loads(p.read_text())
-    except Exception:
-      pass
-  alt = Path("calibrated_params (1).json")
-  if alt.exists():
-    try:
-      return json.loads(alt.read_text())
-    except Exception:
-      pass
+  for candidate in [path, "calibrated_params (1).json"]:
+    p = Path(candidate)
+    if p.exists():
+      try:
+        return json.loads(p.read_text())
+      except Exception:
+        pass
   return {"tickers": {}}
 
 
@@ -297,6 +290,73 @@ def load_weekly_intraday(ticker: str) -> pd.DataFrame:
     return out.sort_index()
   except Exception:
     return pd.DataFrame(columns=["Close"])
+
+
+@st.cache_data(ttl=600)
+def fetch_stock_deep_fundamentals(ticker: str) -> dict:
+  """Fetches overview metrics, dividend history, P&L (income statement), and Balance Sheet."""
+  info = {}
+  div_series = pd.Series(dtype=float)
+  inc_df = pd.DataFrame()
+  bs_df = pd.DataFrame()
+
+  try:
+    t_obj = yf.Ticker(ticker)
+    try:
+      info = t_obj.info or {}
+    except Exception:
+      info = {}
+    try:
+      divs = t_obj.dividends
+      if divs is not None and not divs.empty:
+        idx = pd.to_datetime(divs.index)
+        if idx.tz is not None:
+          idx = idx.tz_localize(None)
+        div_series = pd.Series(divs.values.astype(float), index=idx).sort_index()
+    except Exception:
+      div_series = pd.Series(dtype=float)
+    try:
+      inc = t_obj.income_stmt
+      if inc is not None and not inc.empty:
+        inc_df = inc.copy()
+    except Exception:
+      inc_df = pd.DataFrame()
+    try:
+      bs = t_obj.balance_sheet
+      if bs is not None and not bs.empty:
+        bs_df = bs.copy()
+    except Exception:
+      bs_df = pd.DataFrame()
+  except Exception:
+    pass
+
+  return {
+      "info": info,
+      "dividends": div_series,
+      "income_stmt": inc_df,
+      "balance_sheet": bs_df,
+  }
+
+
+def _extract_statement_rows(
+    stmt: pd.DataFrame, row_candidates: list[str]
+) -> pd.Series | None:
+  if stmt is None or stmt.empty:
+    return None
+  lower_map = {str(idx).lower().strip(): idx for idx in stmt.index}
+  for cand in row_candidates:
+    c_low = cand.lower().strip()
+    if c_low in lower_map:
+      s = stmt.loc[lower_map[c_low]].dropna()
+      if not s.empty:
+        return s.iloc[::-1].astype(float)
+  for idx_str, orig_idx in lower_map.items():
+    for cand in row_candidates:
+      if cand.lower().strip() in idx_str:
+        s = stmt.loc[orig_idx].dropna()
+        if not s.empty:
+          return s.iloc[::-1].astype(float)
+  return None
 
 
 def build_24h_day_series(
@@ -755,10 +815,10 @@ available_tickers = sorted(
 )
 
 defaults = {
+    "active_page": "Home",
     "prev_spot": None,
     "prev_median": None,
     "top_graph_mode": "Last Year vs. Present",
-    "comp_mode": False,
     "comp_tab": "Real Time Analysis",
     "comp_result": None,
     "w_news": 1.0,
@@ -770,7 +830,14 @@ for k, v in defaults.items():
   if k not in st.session_state:
     st.session_state[k] = v
 
-st.sidebar.header("Model & Stream Settings")
+st.sidebar.header("Navigation & Model Settings")
+page_choice = st.sidebar.radio(
+    "Go to Page",
+    PAGES,
+    index=PAGES.index(st.session_state.active_page),
+)
+st.session_state.active_page = page_choice
+
 default_idx = (
     available_tickers.index("DRREDDY.NS")
     if "DRREDDY.NS" in available_tickers
@@ -834,32 +901,384 @@ badge_txt = (
 st.markdown(
     f"""
     <div class="hero-banner">
-      <div class="hero-title">Past vs. Present Deviation &amp; Forward Regime Studio</div>
+      <div class="hero-title">Indian Equity Regime Studio</div>
       <div class="hero-sub">
-        Active Ticker: <b>{ticker}</b> &nbsp;•&nbsp; Benchmark: <b>{sector}</b> &nbsp;•&nbsp; Model: <b>{badge_txt}</b>
+        Page: <b>{st.session_state.active_page}</b> &nbsp;•&nbsp; Active Ticker: <b>{ticker}</b> &nbsp;•&nbsp; Benchmark: <b>{sector}</b> &nbsp;•&nbsp; Model: <b>{badge_txt}</b>
       </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-m_col1, m_col2 = st.columns([1, 1])
-if m_col1.button(
-    "Live Stock Forecaster",
-    width="stretch",
-    type="primary" if not st.session_state.comp_mode else "secondary",
-):
-  st.session_state.comp_mode = False
-if m_col2.button(
-    "Comparative Analysis (2–3 Stocks)",
-    width="stretch",
-    type="primary" if st.session_state.comp_mode else "secondary",
-):
-  st.session_state.comp_mode = True
+nav_cols = st.columns(len(PAGES))
+for idx_p, p_name in enumerate(PAGES):
+  if nav_cols[idx_p].button(
+      p_name,
+      width="stretch",
+      type="primary" if st.session_state.active_page == p_name else "secondary",
+      key=f"top_nav_{idx_p}",
+  ):
+    st.session_state.active_page = p_name
+    st.rerun()
+
+
+def render_home_page():
+  st.markdown("### Purpose of This Application")
+  st.markdown(
+      """
+      **Indian Equity Regime Studio** is built to help analyze NSE stocks beyond static price charts.
+      It combines historical price action, regime-switching Monte Carlo simulations (normal vs. stress regimes),
+      sector/macro factor betas, technical indicators, financial statements, and live headline sentiment into
+      one interactive workspace.
+      """
+  )
+
+  c1, c2, c3 = st.columns(3)
+  with c1:
+    st.markdown(
+        """
+        <div class="insight-card pos">
+          <div style="font-weight:700; font-size:1.0rem; margin-bottom:6px;">1. Stock Deep-Dive (Everything)</div>
+          <div style="color:#cbd5e1; font-size:0.9rem; line-height:1.5;">
+            Inspect real-time spot &amp; price action alongside visual charts and tables for
+            <b>P/E Ratio</b>, <b>Dividend Payout</b>, <b>Profit &amp; Loss (P&amp;L)</b>, and <b>Balance Sheet (B/S)</b>.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+  with c2:
+    st.markdown(
+        """
+        <div class="insight-card">
+          <div style="font-weight:700; font-size:1.0rem; margin-bottom:6px;">2. OG Regime Studio</div>
+          <div style="color:#cbd5e1; font-size:0.9rem; line-height:1.5;">
+            Switch across <b>Real Life Data Only</b>, <b>Last Year vs. Present</b> prediction audits,
+            and <b>Next Year Forecast</b> cones, plus a weekly/24-hour intraday inspector and live news feed.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+  with c3:
+    st.markdown(
+        """
+        <div class="insight-card warn">
+          <div style="font-weight:700; font-size:1.0rem; margin-bottom:6px;">3. Comparative Analysis</div>
+          <div style="color:#cbd5e1; font-size:0.9rem; line-height:1.5;">
+            Compare <b>2 or more stocks</b> side-by-side across Real Time performance, Past Predictions,
+            and Forward Forecasts with charts and tables below every graph.
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+  st.markdown("### About the Creator")
+  st.markdown(
+      """
+      <div class="insight-card">
+        <div style="font-weight:700; font-size:1.05rem; margin-bottom:6px;">Drishti Poddar</div>
+        <div style="color:#cbd5e1; font-size:0.92rem; line-height:1.55;">
+          Undergraduate student pursuing a <b>BBA in Finance and Marketing Analytics</b> at <b>Christ University, Bengaluru</b>.
+          Created to bridge financial modeling, market analytics, and interactive Python dashboards for evaluating Indian equities.
+        </div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+
+def render_stock_deep_dive_page():
+  clean = load_history_panel(ticker, sector)
+  fallback_spot = float(clean["stock"].iloc[-1])
+  spot = fetch_live_spot(ticker, fallback_spot)
+  fund_pack = fetch_stock_deep_fundamentals(ticker)
+  info = fund_pack["info"]
+  div_s = fund_pack["dividends"]
+  inc_df = fund_pack["income_stmt"]
+  bs_df = fund_pack["balance_sheet"]
+
+  company_name = info.get("longName") or info.get("shortName") or ticker
+  pe_val = info.get("trailingPE")
+  fwd_pe_val = info.get("forwardPE")
+  div_rate = info.get("dividendRate")
+  payout_ratio = info.get("payoutRatio")
+  div_yield = info.get("dividendYield")
+
+  start_1y = float(clean["stock"].tail(252).iloc[0])
+  ret_1y = ((spot / max(start_1y, 1e-6)) - 1.0) * 100.0
+
+  m1, m2, m3, m4, m5 = st.columns(5)
+  m1.metric("Spot Price", f"₹{spot:,.2f}", f"{ret_1y:+.2f}% (1Y)")
+  m2.metric(
+      "Trailing P/E",
+      f"{float(pe_val):.2f}x" if pe_val is not None else "N/A",
+      f"Fwd P/E: {float(fwd_pe_val):.2f}x"
+      if fwd_pe_val is not None
+      else "Fwd P/E: N/A",
+  )
+  m3.metric(
+      "Annual Dividend / Share",
+      f"₹{float(div_rate):.2f}" if div_rate is not None else "N/A",
+      f"Yield: {float(div_yield)*100:.2f}%"
+      if div_yield is not None
+      else "Yield: N/A",
+  )
+  m4.metric(
+      "Dividend Payout Ratio",
+      f"{float(payout_ratio)*100:.1f}%"
+      if payout_ratio is not None
+      else "N/A",
+      "Share of earnings paid",
+  )
+  m5.metric("Company", company_name[:26], f"Sector: {sector}")
+
+  st.markdown("#### 1. Real-Time & Historical Price Movement")
+  price_fig = go.Figure()
+  price_fig.add_trace(
+      go.Scatter(
+          x=clean.index,
+          y=clean["stock"],
+          mode="lines",
+          line=dict(color="#38bdf8", width=2.4),
+          name=f"{ticker} Close (₹)",
+      )
+  )
+  price_fig.add_hline(
+      y=spot,
+      line=dict(color="#34d399", width=1.4, dash="dash"),
+      annotation_text=f"Live Spot: ₹{spot:,.2f}",
+      annotation_position="top left",
+      annotation_font=dict(color="#34d399", size=11),
+  )
+  price_fig.update_layout(
+      height=340,
+      paper_bgcolor="rgba(0,0,0,0)",
+      plot_bgcolor="rgba(17, 24, 39, 0.45)",
+      font=dict(color="#e5e7eb", size=12),
+      margin=dict(l=15, r=15, t=30, b=15),
+      yaxis=dict(title="Price (₹)", gridcolor="rgba(148, 163, 184, 0.12)"),
+      xaxis=dict(gridcolor="rgba(148, 163, 184, 0.12)"),
+      hovermode="x unified",
+  )
+  st.plotly_chart(price_fig, width="stretch")
+
+  st.markdown("#### 2. P/E Valuation & Dividend Payout")
+  pe_col, div_col = st.columns(2)
+
+  with pe_col:
+    pe_fig = go.Figure()
+    pe_labels = []
+    pe_vals = []
+    if pe_val is not None:
+      pe_labels.append("Trailing P/E")
+      pe_vals.append(float(pe_val))
+    if fwd_pe_val is not None:
+      pe_labels.append("Forward P/E")
+      pe_vals.append(float(fwd_pe_val))
+    if not pe_vals:
+      pe_labels = ["Trailing P/E (Est.)"]
+      pe_vals = [22.0]
+    pe_fig.add_trace(
+        go.Bar(
+            x=pe_labels,
+            y=pe_vals,
+            marker_color=["#8b5cf6", "#38bdf8"][: len(pe_vals)],
+            text=[f"{v:.2f}x" for v in pe_vals],
+            textposition="outside",
+        )
+    )
+    pe_fig.update_layout(
+        height=290,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(17, 24, 39, 0.45)",
+        font=dict(color="#e5e7eb", size=12),
+        margin=dict(l=15, r=15, t=30, b=15),
+        yaxis=dict(
+            title="P/E Multiple (x)",
+            gridcolor="rgba(148, 163, 184, 0.12)",
+        ),
+    )
+    st.plotly_chart(pe_fig, width="stretch")
+    st.dataframe(
+        pd.DataFrame({
+            "Valuation Metric": ["Trailing P/E", "Forward P/E", "Price/Book"],
+            "Value": [
+                f"{float(pe_val):.2f}x" if pe_val is not None else "N/A",
+                f"{float(fwd_pe_val):.2f}x" if fwd_pe_val is not None else "N/A",
+                f"{float(info['priceToBook']):.2f}x"
+                if info.get("priceToBook") is not None
+                else "N/A",
+            ],
+        }),
+        hide_index=True,
+        width="stretch",
+    )
+
+  with div_col:
+    div_fig = go.Figure()
+    if not div_s.empty:
+      yr_divs = div_s.groupby(div_s.index.year).sum().tail(8)
+      div_fig.add_trace(
+          go.Bar(
+              x=[str(y) for y in yr_divs.index],
+              y=yr_divs.values,
+              marker_color="#34d399",
+              text=[f"₹{v:.2f}" for v in yr_divs.values],
+              textposition="outside",
+              name="Annual Dividend / Share (₹)",
+          )
+      )
+      div_table = pd.DataFrame({
+          "Year": [str(y) for y in yr_divs.index],
+          "Total Dividend / Share (₹)": [round(float(v), 2) for v in yr_divs.values],
+      })
+    else:
+      p_val = (
+          float(payout_ratio) * 100.0 if payout_ratio is not None else 0.0
+      )
+      div_fig.add_trace(
+          go.Bar(
+              x=["Payout Ratio (%)", "Retained Earnings (%)"],
+              y=[p_val, max(100.0 - p_val, 0.0)],
+              marker_color=["#34d399", "#64748b"],
+          )
+      )
+      div_table = pd.DataFrame({
+          "Dividend Metric": ["Payout Ratio (%)", "Dividend Yield (%)"],
+          "Value": [
+              f"{p_val:.1f}%",
+              f"{float(div_yield)*100:.2f}%"
+              if div_yield is not None
+              else "N/A",
+          ],
+      })
+    div_fig.update_layout(
+        height=290,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(17, 24, 39, 0.45)",
+        font=dict(color="#e5e7eb", size=12),
+        margin=dict(l=15, r=15, t=30, b=15),
+        yaxis=dict(
+            title="Dividend (₹) / Share",
+            gridcolor="rgba(148, 163, 184, 0.12)",
+        ),
+    )
+    st.plotly_chart(div_fig, width="stretch")
+    st.dataframe(div_table, hide_index=True, width="stretch")
+
+  st.markdown("#### 3. Profit & Loss (Income Statement)")
+  rev_s = _extract_statement_rows(
+      inc_df, ["Total Revenue", "Operating Revenue", "Revenue"]
+  )
+  ni_s = _extract_statement_rows(
+      inc_df, ["Net Income", "Net Income Common Stockholders"]
+  )
+  pl_fig = go.Figure()
+  if rev_s is not None and not rev_s.empty:
+    pl_fig.add_trace(
+        go.Bar(
+            x=[str(d)[:10] for d in rev_s.index],
+            y=rev_s.values / 1e7,
+            name="Revenue (₹ Cr)",
+            marker_color="#38bdf8",
+        )
+    )
+  if ni_s is not None and not ni_s.empty:
+    pl_fig.add_trace(
+        go.Bar(
+            x=[str(d)[:10] for d in ni_s.index],
+            y=ni_s.values / 1e7,
+            name="Net Income (₹ Cr)",
+            marker_color="#a78bfa",
+        )
+    )
+  if not pl_fig.data:
+    st.info("Profit & Loss statement data is currently unavailable for this ticker.")
+  else:
+    pl_fig.update_layout(
+        barmode="group",
+        height=310,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(17, 24, 39, 0.45)",
+        font=dict(color="#e5e7eb", size=12),
+        margin=dict(l=15, r=15, t=30, b=15),
+        yaxis=dict(title="Amount (₹ Crores)", gridcolor="rgba(148, 163, 184, 0.12)"),
+        hovermode="x unified",
+    )
+    st.plotly_chart(pl_fig, width="stretch")
+    pl_disp = inc_df.iloc[:12, :4].copy()
+    pl_disp.columns = [str(c)[:10] for c in pl_disp.columns]
+    st.dataframe(pl_disp, width="stretch")
+
+  st.markdown("#### 4. Balance Sheet (Assets, Liabilities & Equity)")
+  assets_s = _extract_statement_rows(bs_df, ["Total Assets"])
+  liab_s = _extract_statement_rows(
+      bs_df,
+      [
+          "Total Liabilities Net Minority Interest",
+          "Total Liabilities",
+          "Current Liabilities",
+      ],
+  )
+  eq_s = _extract_statement_rows(
+      bs_df,
+      [
+          "Stockholders Equity",
+          "Total Equity Gross Minority Interest",
+          "Common Stock Equity",
+      ],
+  )
+  bs_fig = go.Figure()
+  if assets_s is not None and not assets_s.empty:
+    bs_fig.add_trace(
+        go.Bar(
+            x=[str(d)[:10] for d in assets_s.index],
+            y=assets_s.values / 1e7,
+            name="Total Assets (₹ Cr)",
+            marker_color="#10b981",
+        )
+    )
+  if liab_s is not None and not liab_s.empty:
+    bs_fig.add_trace(
+        go.Bar(
+            x=[str(d)[:10] for d in liab_s.index],
+            y=liab_s.values / 1e7,
+            name="Total Liabilities (₹ Cr)",
+            marker_color="#f43f5e",
+        )
+    )
+  if eq_s is not None and not eq_s.empty:
+    bs_fig.add_trace(
+        go.Bar(
+            x=[str(d)[:10] for d in eq_s.index],
+            y=eq_s.values / 1e7,
+            name="Shareholders' Equity (₹ Cr)",
+            marker_color="#f59e0b",
+        )
+    )
+  if not bs_fig.data:
+    st.info("Balance Sheet data is currently unavailable for this ticker.")
+  else:
+    bs_fig.update_layout(
+        barmode="group",
+        height=310,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(17, 24, 39, 0.45)",
+        font=dict(color="#e5e7eb", size=12),
+        margin=dict(l=15, r=15, t=30, b=15),
+        yaxis=dict(title="Amount (₹ Crores)", gridcolor="rgba(148, 163, 184, 0.12)"),
+        hovermode="x unified",
+    )
+    st.plotly_chart(bs_fig, width="stretch")
+    bs_disp = bs_df.iloc[:12, :4].copy()
+    bs_disp.columns = [str(c)[:10] for c in bs_disp.columns]
+    st.dataframe(bs_disp, width="stretch")
 
 
 @st.fragment(run_every=f"{refresh_sec}s")
-def live_forecast_panel():
+def render_og_regime_studio_page():
   clean = load_history_panel(ticker, sector)
   fallback_spot = float(clean["stock"].iloc[-1])
   spot = fetch_live_spot(ticker, fallback_spot)
@@ -1039,7 +1458,7 @@ def live_forecast_panel():
       f"News: {avg_news_sent:+.2f}",
   )
 
-  st.markdown("#### Top Chart View")
+  st.markdown("#### 3-Tab Regime View")
   b1, b2, b3 = st.columns(3)
   if b1.button(
       "Real Life Data Only",
@@ -1072,7 +1491,6 @@ def live_forecast_panel():
   fwd_dates = pd.bdate_range(start=last_hist_dt, periods=len(p50))
 
   fig = go.Figure()
-
   if mode == "Real Life Data Only":
     fig.add_trace(
         go.Scatter(
@@ -1179,7 +1597,7 @@ def live_forecast_panel():
   )
 
   fig.update_layout(
-      height=430,
+      height=420,
       paper_bgcolor="rgba(0,0,0,0)",
       plot_bgcolor="rgba(17, 24, 39, 0.45)",
       font=dict(color="#e5e7eb", size=12),
@@ -1499,37 +1917,31 @@ def live_forecast_panel():
   )
 
 
-def render_comparative_analysis_view():
-  st.subheader("On-Demand Comparative Analysis (2–3 Companies)")
+def render_comparative_analysis_page():
+  st.subheader("Comparative Analysis (2 or More Stocks)")
   st.caption(
-      "Runs only when you click **Run Comparison**. Switch between **Real Time Analysis**, **Predictions**, and **Forecast** below."
+      "Select 2 or more equities (or add extra NSE tickers below), click **Run Comparison**, and switch across **Real Time Analysis**, **Predictions**, and **Forecast**."
   )
-
-  if "comp_tab" not in st.session_state:
-    st.session_state.comp_tab = "Real Time Analysis"
 
   default_peers = [t for t in available_tickers if t != ticker][:2]
   chosen = st.multiselect(
-      "Select 2 or 3 Equities",
+      "Select Equities to Compare (2 or more)",
       available_tickers,
       default=[ticker] + default_peers[:2],
-      max_selections=3,
   )
-  extra_comp = (
-      st.text_input(
-          "Optional Extra Ticker (adds a 3rd if only 2 are selected)", ""
-      )
-      .strip()
-      .upper()
-  )
+  extra_comp = st.text_input(
+      "Additional NSE Tickers (comma-separated, e.g. INFY.NS, TCS.NS)", ""
+  ).strip().upper()
 
   final_list = list(dict.fromkeys(chosen))
-  if extra_comp and extra_comp not in final_list and len(final_list) < 3:
-    final_list.append(extra_comp)
+  if extra_comp:
+    for item_t in [x.strip() for x in extra_comp.split(",") if x.strip()]:
+      if item_t not in final_list:
+        final_list.append(item_t)
 
   if st.button("Run Comparison", type="primary"):
     if len(final_list) < 2:
-      st.warning("Please select at least 2 companies to compare.")
+      st.warning("Please select or enter at least 2 companies to compare.")
       return
     with st.spinner("Computing comparative Real Time, Predictions & Forecast..."):
       live_macro = fetch_live_macro_signals()
@@ -1544,7 +1956,7 @@ def render_comparative_analysis_view():
   res = st.session_state.comp_result
   if res is None:
     st.info(
-        "Pick 2 or 3 companies above and click **Run Comparison** to populate the 3 tabs."
+        "Pick 2 or more companies above and click **Run Comparison** to populate the 3 tabs."
     )
     return
 
@@ -1579,11 +1991,14 @@ def render_comparative_analysis_view():
   tbl = res["table"]
   series_store = res["series"]
   active_tab = st.session_state.comp_tab
-  palette = ["#38bdf8", "#a78bfa", "#34d399"]
+  palette = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#f43f5e", "#22d3ee"]
   fill_palette = [
       "rgba(56, 189, 248, 0.14)",
       "rgba(167, 139, 250, 0.14)",
       "rgba(52, 211, 153, 0.14)",
+      "rgba(245, 158, 11, 0.14)",
+      "rgba(244, 63, 94, 0.14)",
+      "rgba(34, 211, 238, 0.14)",
   ]
 
   scale_mode = st.radio(
@@ -1922,7 +2337,11 @@ def render_comparative_analysis_view():
     )
 
 
-if st.session_state.comp_mode:
-  render_comparative_analysis_view()
+if st.session_state.active_page == "Home":
+  render_home_page()
+elif st.session_state.active_page == "Stock Deep-Dive (Everything)":
+  render_stock_deep_dive_page()
+elif st.session_state.active_page == "OG Regime Studio":
+  render_og_regime_studio_page()
 else:
-  live_forecast_panel()
+  render_comparative_analysis_page()
