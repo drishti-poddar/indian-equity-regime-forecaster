@@ -2,10 +2,12 @@ import base64
 import json
 from pathlib import Path
 import time
+from urllib.parse import urlparse
 import feedparser
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 import streamlit as st
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 import yfinance as yf
@@ -26,8 +28,8 @@ except ImportError:
 
 
 st.set_page_config(
-    page_title="Indian Equity Regime Studio",
-    page_icon="📈",
+    page_title="EQUITAS | Equity Intelligence Platform",
+    page_icon="📊",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -35,12 +37,21 @@ st.set_page_config(
 st.markdown(
     """
     <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap');
+
       [data-testid="stSidebar"], [data-testid="collapsedControl"] {
         display: none !important;
+      }
+      html {
+        scroll-behavior: smooth;
       }
       .stApp {
         background: radial-gradient(circle at 75% 15%, rgba(30, 58, 138, 0.22) 0%, #050811 55%);
         color: #f8fafc;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      h1, h2, h3, h4, .brand-title, .hero-main-title, .suite-heading, .mod-title, .page-header-title {
+        font-family: 'Space Grotesk', sans-serif !important;
       }
       .block-container {
         padding-top: 0.75rem;
@@ -49,249 +60,497 @@ st.markdown(
       }
       .top-bar {
         background: linear-gradient(90deg, rgba(8, 13, 26, 0.96) 0%, rgba(15, 23, 42, 0.94) 100%);
-        border: 1px solid rgba(148, 163, 184, 0.14);
+        border: 1px solid rgba(148, 163, 184, 0.16);
         border-radius: 14px;
-        padding: 8px 18px;
-        margin-bottom: 16px;
+        padding: 10px 18px;
+        margin-bottom: 18px;
+        box-shadow: 0 8px 28px rgba(2, 6, 23, 0.45);
       }
       .brand-title {
-        font-size: 1.18rem;
+        font-size: 1.38rem;
         font-weight: 700;
-        color: #f8fafc;
-        letter-spacing: -0.01em;
-        padding-top: 6px;
-        white-space: nowrap;
+        letter-spacing: 0.06em;
+        background: linear-gradient(90deg, #a78bfa 0%, #2dd4bf 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        line-height: 1.1;
       }
-      /* Top nav pills */
-      div.stButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-        color: #ffffff;
-        border: 1px solid rgba(167, 139, 250, 0.55);
+      .brand-sub {
+        display: block;
+        font-family: 'Inter', sans-serif;
+        font-size: 0.68rem;
         font-weight: 600;
-        border-radius: 10px;
-        box-shadow: 0 4px 16px rgba(109, 40, 217, 0.35);
-      }
-      div.stButton > button[kind="secondary"] {
-        background: rgba(15, 23, 42, 0.72);
-        color: #cbd5e1;
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        font-weight: 500;
-        border-radius: 10px;
-      }
-      div.stButton > button[kind="secondary"]:hover {
-        border-color: rgba(139, 92, 246, 0.5);
-        color: #ffffff;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #94a3b8;
+        -webkit-text-fill-color: #94a3b8;
+        margin-top: 2px;
       }
       .hero-stage {
-        background:
-          radial-gradient(circle at 88% 35%, rgba(56, 189, 248, 0.18), transparent 42%),
-          radial-gradient(circle at 18% 75%, rgba(139, 92, 246, 0.16), transparent 45%),
-          linear-gradient(115deg, rgba(10, 15, 29, 0.96) 0%, rgba(15, 23, 42, 0.88) 55%, rgba(12, 25, 48, 0.94) 100%);
-        border: 1px solid rgba(148, 163, 184, 0.18);
+        background: linear-gradient(135deg, rgba(13, 20, 38, 0.92) 0%, rgba(8, 12, 24, 0.96) 100%);
+        border: 1px solid rgba(167, 139, 250, 0.24);
         border-radius: 18px;
         padding: 28px 32px;
         margin-bottom: 24px;
-        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 14px 40px rgba(2, 6, 23, 0.55);
+      }
+      .hero-descriptor {
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        color: #2dd4bf;
+        margin-bottom: 6px;
       }
       .hero-main-title {
-        font-size: 2.7rem;
-        font-weight: 800;
-        line-height: 1.08;
-        letter-spacing: 0.01em;
-        margin: 0;
-        color: #f8fafc;
+        font-size: 3.1rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        margin: 0 0 6px 0;
+        line-height: 1.05;
       }
-      .hero-accent-purple {
-        color: #a78bfa;
-      }
-      .hero-accent-teal {
-        color: #2dd4bf;
-      }
+      .hero-accent-purple { color: #a78bfa; }
+      .hero-accent-teal { color: #2dd4bf; }
       .hero-tagline {
-        font-style: italic;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.2rem;
+        font-weight: 600;
         color: #e2e8f0;
-        font-size: 1.05rem;
-        margin-top: 12px;
-        margin-bottom: 6px;
+        margin-bottom: 12px;
       }
       .hero-desc {
         color: #94a3b8;
         font-size: 0.95rem;
-        line-height: 1.5;
-        max-width: 780px;
+        line-height: 1.6;
+        max-width: 740px;
+        margin-bottom: 16px;
       }
       .hero-pills {
         display: flex;
+        gap: 14px;
         flex-wrap: wrap;
-        gap: 18px;
-        margin-top: 16px;
-        font-size: 0.86rem;
+        font-size: 0.82rem;
+        font-weight: 600;
         color: #cbd5e1;
       }
       .index-card {
-        background: rgba(9, 14, 26, 0.78);
+        background: rgba(15, 23, 42, 0.82);
         border: 1px solid rgba(148, 163, 184, 0.18);
         border-radius: 12px;
-        padding: 12px 16px;
-        margin-bottom: 10px;
+        padding: 14px 18px;
+        margin-bottom: 12px;
         display: flex;
         justify-content: space-between;
         align-items: center;
       }
       .index-name {
-        font-size: 0.85rem;
+        font-size: 0.78rem;
         font-weight: 700;
+        letter-spacing: 0.08em;
         color: #94a3b8;
-        letter-spacing: 0.04em;
       }
       .index-val {
-        font-size: 1.15rem;
+        font-size: 1.28rem;
         font-weight: 700;
         color: #f8fafc;
+        margin-top: 2px;
       }
-      .index-pos {
-        color: #10b981;
-        font-size: 0.88rem;
-        font-weight: 600;
-      }
-      .index-neg {
-        color: #f43f5e;
-        font-size: 0.88rem;
-        font-weight: 600;
-      }
+      .index-pos { color: #10b981; font-weight: 700; font-size: 0.92rem; }
+      .index-neg { color: #f43f5e; font-weight: 700; font-size: 0.92rem; }
       .suite-heading {
-        font-size: 1.35rem;
-        font-weight: 800;
+        font-size: 1.15rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
         color: #f8fafc;
-        border-left: 4px solid #8b5cf6;
-        padding-left: 12px;
-        letter-spacing: 0.02em;
-        margin-bottom: 4px;
+        margin-top: 8px;
       }
       .suite-sub {
-        font-style: italic;
+        font-size: 0.88rem;
         color: #94a3b8;
-        font-size: 0.92rem;
-        padding-left: 16px;
         margin-bottom: 16px;
       }
       .mod-card {
-        border-radius: 16px;
+        background: rgba(13, 20, 38, 0.88);
+        border-radius: 14px;
         padding: 20px;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        background: linear-gradient(160deg, rgba(17, 24, 39, 0.92) 0%, rgba(10, 14, 24, 0.96) 100%);
-        min-height: 295px;
+        min-height: 290px;
+        margin-bottom: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.16);
       }
-      .mod-card.teal {
-        border-color: rgba(45, 212, 191, 0.35);
-        box-shadow: 0 10px 28px rgba(13, 148, 136, 0.12);
-      }
-      .mod-card.purple {
-        border-color: rgba(167, 139, 250, 0.38);
-        box-shadow: 0 10px 28px rgba(124, 58, 237, 0.14);
-      }
-      .mod-card.amber {
-        border-color: rgba(245, 158, 11, 0.35);
-        box-shadow: 0 10px 28px rgba(217, 119, 6, 0.12);
-      }
-      .mod-title {
-        font-size: 1.18rem;
-        font-weight: 800;
-        color: #f8fafc;
-        margin: 0;
-      }
-      .mod-sub-teal { color: #2dd4bf; font-style: italic; font-size: 0.88rem; font-weight: 600; }
-      .mod-sub-purple { color: #a78bfa; font-style: italic; font-size: 0.88rem; font-weight: 600; }
-      .mod-sub-amber { color: #fbbf24; font-style: italic; font-size: 0.88rem; font-weight: 600; }
+      .mod-card.teal { border-top: 3px solid #2dd4bf; }
+      .mod-card.purple { border-top: 3px solid #a78bfa; }
+      .mod-card.amber { border-top: 3px solid #f59e0b; }
+      .mod-title { font-size: 1.02rem; font-weight: 700; color: #f8fafc; }
+      .mod-sub-teal { font-size: 0.78rem; font-weight: 600; color: #2dd4bf; }
+      .mod-sub-purple { font-size: 0.78rem; font-weight: 600; color: #a78bfa; }
+      .mod-sub-amber { font-size: 0.78rem; font-weight: 600; color: #fbbf24; }
       .mod-copy {
+        font-size: 0.86rem;
         color: #cbd5e1;
-        font-size: 0.88rem;
         line-height: 1.5;
-        margin-top: 10px;
-        margin-bottom: 12px;
+        margin: 14px 0;
       }
       .feat-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 6px 10px;
-        font-size: 0.81rem;
-        color: #e2e8f0;
+        gap: 7px 10px;
+        font-size: 0.78rem;
+        color: #94a3b8;
       }
       .creator-box {
-        background: linear-gradient(120deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 27, 75, 0.45) 60%, rgba(15, 23, 42, 0.94) 100%);
-        border: 1px solid rgba(139, 92, 246, 0.35);
-        border-left: 4px solid #a78bfa;
-        border-radius: 16px;
-        padding: 18px 24px;
-        margin-top: 22px;
+        background: rgba(13, 20, 38, 0.85);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 14px;
+        padding: 20px 24px;
+        margin-top: 24px;
       }
       .creator-avatar {
         width: 58px;
         height: 58px;
         border-radius: 50%;
-        background: linear-gradient(135deg, #4f46e5, #2dd4bf);
-        color: #ffffff;
-        font-weight: 800;
-        font-size: 1.2rem;
+        background: linear-gradient(135deg, #a78bfa 0%, #2dd4bf 100%);
+        color: #050811;
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700;
+        font-size: 1.25rem;
         display: flex;
         align-items: center;
         justify-content: center;
-        border: 2px solid rgba(167, 139, 250, 0.7);
-      }
-      .footer-bar {
-        text-align: center;
-        color: #64748b;
-        font-size: 0.8rem;
-        margin-top: 24px;
-        padding-top: 12px;
-        border-top: 1px solid rgba(148, 163, 184, 0.12);
       }
       .page-header {
-        background: linear-gradient(125deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.85) 60%, rgba(30, 27, 75, 0.55) 100%);
-        border: 1px solid rgba(148, 163, 184, 0.16);
+        background: linear-gradient(90deg, rgba(15, 23, 42, 0.92) 0%, rgba(11, 17, 32, 0.96) 100%);
+        border: 1px solid rgba(167, 139, 250, 0.22);
         border-radius: 14px;
-        padding: 18px 22px;
-        margin-bottom: 16px;
+        padding: 18px 24px;
+        margin-bottom: 18px;
       }
       .page-header-title {
-        font-size: 1.55rem;
+        font-size: 1.45rem;
         font-weight: 700;
         color: #f8fafc;
-        margin: 0;
       }
       .page-header-sub {
-        font-size: 0.92rem;
+        font-size: 0.86rem;
         color: #94a3b8;
         margin-top: 4px;
       }
-      .insight-card {
-        background: linear-gradient(145deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.92));
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        border-left: 4px solid #38bdf8;
-        border-radius: 12px;
-        padding: 15px 18px;
-        margin-top: 10px;
-        margin-bottom: 10px;
+      .crw-header {
+        background: linear-gradient(135deg, rgba(13, 20, 38, 0.96) 0%, rgba(9, 14, 28, 0.98) 100%);
+        border: 1px solid rgba(167, 139, 250, 0.28);
+        border-left: 4px solid #2dd4bf;
+        border-radius: 14px;
+        padding: 20px 24px;
+        margin-top: 8px;
+        margin-bottom: 14px;
+        box-shadow: 0 10px 30px rgba(2, 6, 23, 0.5);
       }
-      .insight-card.pos { border-left-color: #10b981; }
-      .insight-card.neg { border-left-color: #f43f5e; }
-      .insight-card.warn { border-left-color: #f59e0b; }
-      .news-pill {
-        background: rgba(30, 41, 59, 0.58);
-        border: 1px solid rgba(148, 163, 184, 0.14);
+      .crw-top-grid {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 24px;
+        flex-wrap: wrap;
+      }
+      .crw-identity {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        max-width: 780px;
+      }
+      .crw-logo-box {
+        width: 56px;
+        height: 56px;
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.95);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        overflow: hidden;
+      }
+      .crw-logo-fallback {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700;
+        font-size: 1.15rem;
+        color: #2dd4bf;
+        background: rgba(45, 212, 191, 0.10);
+      }
+      .crw-co-name {
+        font-family: 'Space Grotesk', sans-serif !important;
+        font-size: 1.55rem !important;
+        font-weight: 700 !important;
+        color: #f8fafc !important;
+        margin: 0 0 6px 0 !important;
+        padding: 0 !important;
+        line-height: 1.15 !important;
+      }
+      .crw-badges {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .crw-badge-ticker {
+        background: rgba(167, 139, 250, 0.16);
+        border: 1px solid rgba(167, 139, 250, 0.42);
+        color: #ddd6fe;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 2px 9px;
+        border-radius: 6px;
+      }
+      .crw-badge-bse {
+        background: rgba(56, 189, 248, 0.12);
+        border: 1px solid rgba(56, 189, 248, 0.32);
+        color: #bae6fd;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 6px;
+      }
+      .crw-badge-sector {
+        background: rgba(45, 212, 191, 0.12);
+        border: 1px solid rgba(45, 212, 191, 0.34);
+        color: #99f6e4;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 2px 9px;
+        border-radius: 6px;
+      }
+      .crw-short-desc {
+        font-size: 0.84rem;
+        color: #94a3b8;
+        line-height: 1.48;
+      }
+      .crw-quote-block {
+        text-align: right;
+        min-width: 260px;
+      }
+      .crw-price-main {
+        font-family: 'Inter', sans-serif;
+        font-size: 2.05rem;
+        font-weight: 700;
+        color: #f8fafc;
+        line-height: 1.1;
+      }
+      .crw-delta-pos {
+        color: #10b981;
+        font-weight: 700;
+        font-size: 0.9rem;
+        margin-top: 4px;
+      }
+      .crw-delta-neg {
+        color: #f43f5e;
+        font-weight: 700;
+        font-size: 0.9rem;
+        margin-top: 4px;
+      }
+      .crw-sub-pills {
+        display: flex;
+        justify-content: flex-end;
+        gap: 12px;
+        font-size: 0.78rem;
+        color: #94a3b8;
+        margin-top: 8px;
+      }
+      .crw-range-wrap {
+        margin-top: 10px;
+      }
+      .crw-range-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.72rem;
+        color: #94a3b8;
+        margin-bottom: 4px;
+      }
+      .crw-range-track {
+        position: relative;
+        height: 6px;
+        background: rgba(148, 163, 184, 0.22);
+        border-radius: 999px;
+      }
+      .crw-range-dot {
+        position: absolute;
+        top: -3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #2dd4bf;
+        border: 2px solid #050811;
+        transform: translateX(-50%);
+      }
+      .crw-snapshot-grid {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      @media (max-width: 1100px) {
+        .crw-snapshot-grid { grid-template-columns: repeat(4, 1fr); }
+      }
+      .crw-snap-cell {
+        background: rgba(13, 20, 38, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.16);
         border-radius: 10px;
         padding: 10px 12px;
-        margin-bottom: 8px;
+        cursor: help;
+        transition: border-color 0.18s ease;
+      }
+      .crw-snap-cell:hover {
+        border-color: rgba(45, 212, 191, 0.55);
+      }
+      .crw-snap-lbl {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #94a3b8;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .crw-info-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: rgba(148, 163, 184, 0.18);
+        color: #cbd5e1;
+        font-size: 0.64rem;
+        text-transform: lowercase;
+      }
+      .crw-snap-val {
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #f8fafc;
+        margin-top: 4px;
+      }
+      .crw-sticky-nav {
+        position: sticky;
+        top: 0;
+        z-index: 99;
+        background: rgba(8, 13, 26, 0.95);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 10px;
+        padding: 9px 16px;
+        margin-bottom: 18px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .crw-nav-links {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .crw-nav-link {
+        color: #cbd5e1 !important;
+        text-decoration: none !important;
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 6px;
+        transition: all 0.15s ease;
+      }
+      .crw-nav-link:hover {
+        color: #2dd4bf !important;
+        background: rgba(45, 212, 191, 0.12);
+      }
+      .crw-sec-heading {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.22rem;
+        font-weight: 700;
+        color: #f8fafc;
+        margin-top: 22px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+      }
+      .crw-sec-sub {
+        font-size: 0.83rem;
+        color: #94a3b8;
+        margin-bottom: 12px;
+      }
+      .crw-perf-box {
+        background: rgba(13, 20, 38, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .crw-perf-row {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.83rem;
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      }
+      .crw-event-card {
+        background: rgba(13, 20, 38, 0.88);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 10px;
+        padding: 11px 14px;
+        margin-bottom: 9px;
+      }
+      .crw-news-anchor {
+        color: #e2e8f0 !important;
+        text-decoration: none !important;
+        font-size: 0.88rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .crw-news-anchor:hover {
+        color: #2dd4bf !important;
+        text-decoration: underline !important;
+      }
+      .insight-card {
+        background: rgba(15, 23, 42, 0.85);
+        border-radius: 10px;
+        padding: 12px 16px;
+        margin: 10px 0 14px 0;
+        font-size: 0.88rem;
+        color: #e2e8f0;
+      }
+      .insight-card.pos { border-left: 4px solid #10b981; }
+      .insight-card.warn { border-left: 4px solid #f59e0b; }
+      .news-pill {
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 8px;
+        padding: 8px 12px;
+        margin-bottom: 6px;
+        font-size: 0.84rem;
+      }
+      .footer-bar {
+        text-align: center;
+        font-size: 0.78rem;
+        color: #64748b;
+        margin-top: 32px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
       }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
+PAGES = [
+    "Market Overview",
+    "Equity Research",
+    "Regime Intelligence",
+    "Comparative Analytics",
+]
+
 DEFAULT_SECTOR_MAP = {
-    "LEMONTREE.NS": "^NSEI",
-    "INDHOTEL.NS": "^NSEI",
-    "IRCTC.NS": "^NSEI",
+    "RELIANCE.NS": "^NSEI",
     "TCS.NS": "^CNXIT",
     "INFY.NS": "^CNXIT",
     "WIPRO.NS": "^CNXIT",
@@ -300,74 +559,87 @@ DEFAULT_SECTOR_MAP = {
     "HDFCBANK.NS": "^NSEBANK",
     "ICICIBANK.NS": "^NSEBANK",
     "SBIN.NS": "^NSEBANK",
-    "AXISBANK.NS": "^NSEBANK",
     "KOTAKBANK.NS": "^NSEBANK",
-    "M&M.NS": "^CNXAUTO",
-    "MARUTI.NS": "^CNXAUTO",
-    "EICHERMOT.NS": "^CNXAUTO",
-    "HEROMOTOCO.NS": "^CNXAUTO",
-    "SUNPHARMA.NS": "^CNXPHARMA",
-    "CIPLA.NS": "^CNXPHARMA",
-    "DRREDDY.NS": "^CNXPHARMA",
-    "APOLLOHOSP.NS": "^CNXPHARMA",
-    "HINDUNILVR.NS": "^CNXFMCG",
+    "AXISBANK.NS": "^NSEBANK",
+    "BAJFINANCE.NS": "^NSEI",
+    "BHARTIARTL.NS": "^NSEI",
     "ITC.NS": "^CNXFMCG",
+    "HINDUNILVR.NS": "^CNXFMCG",
     "NESTLEIND.NS": "^CNXFMCG",
-    "TITAN.NS": "^NSEI",
-    "RELIANCE.NS": "^NSEI",
+    "LT.NS": "^NSEI",
+    "MARUTI.NS": "^CNXAUTO",
+    "TATAMOTORS.NS": "^CNXAUTO",
+    "M&M.NS": "^CNXAUTO",
+    "SUNPHARMA.NS": "^CNXPHARMA",
+    "DRREDDY.NS": "^CNXPHARMA",
+    "CIPLA.NS": "^CNXPHARMA",
+    "APOLLOHOSP.NS": "^CNXPHARMA",
+    "TATASTEEL.NS": "^CNXMETAL",
+    "HINDALCO.NS": "^CNXMETAL",
+    "JSWSTEEL.NS": "^CNXMETAL",
     "NTPC.NS": "^NSEI",
     "POWERGRID.NS": "^NSEI",
-    "TATASTEEL.NS": "^CNXMETAL",
-    "JSWSTEEL.NS": "^CNXMETAL",
-    "HINDALCO.NS": "^CNXMETAL",
-    "BHARTIARTL.NS": "^NSEI",
+    "ONGC.NS": "^NSEI",
+    "ASIANPAINT.NS": "^NSEI",
+    "TITAN.NS": "^NSEI",
+    "ULTRACEMCO.NS": "^NSEI",
+    "ADANIENT.NS": "^NSEI",
+    "ADANIPORTS.NS": "^NSEI",
 }
 
-PAGES = [
-    "Home",
-    "Stock Deep-Dive (Everything)",
-    "OG Regime Studio",
-    "Comparative Analysis",
-]
-
-
-@st.cache_data
-def load_trained_params(path: str = "calibrated_params.json") -> dict:
-  for candidate in [path, "calibrated_params (1).json"]:
-    p = Path(candidate)
-    if p.exists():
-      try:
-        return json.loads(p.read_text())
-      except Exception:
-        pass
-  return {"tickers": {}}
+COMPANY_DIRECTORY = {
+    "RELIANCE.NS": "Reliance Industries Ltd.",
+    "TCS.NS": "Tata Consultancy Services Ltd.",
+    "INFY.NS": "Infosys Ltd.",
+    "WIPRO.NS": "Wipro Ltd.",
+    "HCLTECH.NS": "HCL Technologies Ltd.",
+    "TECHM.NS": "Tech Mahindra Ltd.",
+    "HDFCBANK.NS": "HDFC Bank Ltd.",
+    "ICICIBANK.NS": "ICICI Bank Ltd.",
+    "SBIN.NS": "State Bank of India",
+    "KOTAKBANK.NS": "Kotak Mahindra Bank Ltd.",
+    "AXISBANK.NS": "Axis Bank Ltd.",
+    "BAJFINANCE.NS": "Bajaj Finance Ltd.",
+    "BHARTIARTL.NS": "Bharti Airtel Ltd.",
+    "ITC.NS": "ITC Ltd.",
+    "HINDUNILVR.NS": "Hindustan Unilever Ltd.",
+    "NESTLEIND.NS": "Nestle India Ltd.",
+    "LT.NS": "Larsen & Toubro Ltd.",
+    "MARUTI.NS": "Maruti Suzuki India Ltd.",
+    "TATAMOTORS.NS": "Tata Motors Ltd.",
+    "M&M.NS": "Mahindra & Mahindra Ltd.",
+    "SUNPHARMA.NS": "Sun Pharmaceutical Industries Ltd.",
+    "DRREDDY.NS": "Dr. Reddy's Laboratories Ltd.",
+    "CIPLA.NS": "Cipla Ltd.",
+    "APOLLOHOSP.NS": "Apollo Hospitals Enterprise Ltd.",
+    "TATASTEEL.NS": "Tata Steel Ltd.",
+    "HINDALCO.NS": "Hindalco Industries Ltd.",
+    "JSWSTEEL.NS": "JSW Steel Ltd.",
+    "NTPC.NS": "NTPC Ltd.",
+    "POWERGRID.NS": "Power Grid Corporation of India Ltd.",
+    "ONGC.NS": "Oil & Natural Gas Corporation Ltd.",
+    "ASIANPAINT.NS": "Asian Paints Ltd.",
+    "TITAN.NS": "Titan Company Ltd.",
+    "ULTRACEMCO.NS": "UltraTech Cement Ltd.",
+    "ADANIENT.NS": "Adani Enterprises Ltd.",
+    "ADANIPORTS.NS": "Adani Ports and Special Economic Zone Ltd.",
+}
 
 
 @st.cache_resource
 def get_sentiment_analyzer() -> SentimentIntensityAnalyzer:
-  sa = SentimentIntensityAnalyzer()
-  sa.lexicon.update({
-      "downgrade": -2.6,
-      "sebi": -1.5,
-      "penalty": -2.5,
-      "raid": -3.0,
-      "margin pressure": -2.2,
-      "attrition": -1.6,
-      "guidance cut": -3.0,
-      "slump": -2.4,
-      "plunge": -2.8,
-      "default": -2.8,
-      "order win": 2.5,
-      "upgrade": 2.4,
-      "buyback": 2.1,
-      "dividend": 1.6,
-      "beat estimates": 2.6,
-      "expansion": 1.8,
-      "occupancy": 1.4,
-      "surge": 2.2,
-      "rally": 2.1,
-  })
-  return sa
+  return SentimentIntensityAnalyzer()
+
+
+@st.cache_data
+def load_trained_params() -> dict:
+  p = Path("trained_params.json")
+  if p.exists():
+    try:
+      return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+      pass
+  return {"tickers": {}}
 
 
 def simulate_regime_switching_paths(
@@ -380,51 +652,42 @@ def simulate_regime_switching_paths(
     normal_vol: float,
     stress_mu: float,
     stress_vol: float,
-    stress_prob_init: float = 0.20,
+    stress_prob_init: float,
     p_stay_normal: float = 0.95,
     p_stay_stress: float = 0.85,
     n_steps: int = 252,
     n_paths: int = 2000,
-    dt: float = 1 / 252,
     seed: int = 42,
 ) -> np.ndarray:
   rng = np.random.default_rng(seed)
-  z_sec = rng.normal(0.0, 1.0, size=(n_paths, n_steps + 1))
-  sec_log_ret = np.zeros((n_paths, n_steps + 1))
-  sec_log_ret[:, 1:] = (
-      (sec_mu - 0.5 * sec_vol**2) * dt + sec_vol * np.sqrt(dt) * z_sec[:, 1:]
-  )
-  _ = sec_spot
-
-  paths = np.zeros((n_paths, n_steps + 1))
+  dt = 1.0 / 252.0
+  paths = np.zeros((n_paths, n_steps + 1), dtype=float)
   paths[:, 0] = s0
-  regimes = (rng.random(n_paths) < stress_prob_init).astype(int)
 
-  for t in range(1, n_steps + 1):
-    u = rng.random(n_paths)
-    next_regimes = regimes.copy()
-    norm_mask = regimes == 0
-    stress_mask = regimes == 1
+  regime = rng.random(n_paths) < stress_prob_init
+  sec_shocks = rng.normal(
+      (sec_mu - 0.5 * sec_vol**2) * dt,
+      sec_vol * np.sqrt(dt),
+      size=(n_paths, n_steps),
+  )
+  idio_z = rng.normal(0.0, 1.0, size=(n_paths, n_steps))
+  trans_u = rng.random((n_paths, n_steps))
 
-    next_regimes[norm_mask] = np.where(u[norm_mask] > p_stay_normal, 1, 0)
-    next_regimes[stress_mask] = np.where(u[stress_mask] <= p_stay_stress, 1, 0)
-    regimes = next_regimes
+  for t in range(n_steps):
+    stay_prob = np.where(regime, p_stay_stress, p_stay_normal)
+    flip = trans_u[:, t] > stay_prob
+    regime = np.where(flip, ~regime, regime)
 
-    mu_t = np.where(regimes == 0, normal_mu, stress_mu)
-    vol_t = np.where(regimes == 0, normal_vol, stress_vol)
-    idio = rng.normal(0.0, 1.0, size=n_paths)
-
-    step_ret = (
-        (mu_t - 0.5 * vol_t**2) * dt
-        + vol_t * np.sqrt(dt) * idio
-        + sector_beta * sec_log_ret[:, t]
-    )
-    paths[:, t] = paths[:, t - 1] * np.exp(step_ret)
+    mu_t = np.where(regime, stress_mu, normal_mu)
+    vol_t = np.where(regime, stress_vol, normal_vol)
+    idio_ret = (mu_t - 0.5 * vol_t**2) * dt + vol_t * np.sqrt(dt) * idio_z[:, t]
+    tot_ret = 0.35 * sector_beta * sec_shocks[:, t] + 0.65 * idio_ret
+    paths[:, t + 1] = paths[:, t] * np.exp(tot_ret)
 
   return paths
 
 
-@st.cache_data(ttl=300)
+@st.cache_data(ttl=180)
 def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
   try:
     stock_df = (
@@ -459,9 +722,7 @@ def load_history_panel(ticker: str, sector: str) -> pd.DataFrame:
   fallback["stock_ret"] = np.log(fallback["stock"] / fallback["stock"].shift(1))
   fallback["sec_ret"] = np.log(fallback["sector"] / fallback["sector"].shift(1))
   return fallback.dropna()
-
-
-@st.cache_data(ttl=120)
+  @st.cache_data(ttl=120)
 def fetch_benchmark_snapshot() -> dict:
   snap = {
       "nifty": {"val": 24736.40, "chg": 1.26},
@@ -480,25 +741,23 @@ def fetch_benchmark_snapshot() -> dict:
   return snap
 
 
-@st.cache_data(ttl=120)
-def load_weekly_intraday(ticker: str) -> pd.DataFrame:
+@st.cache_data(ttl=300)
+def fetch_ohlcv_history(ticker: str, period: str = "max") -> pd.DataFrame:
   try:
-    intra = (
-        yf.Ticker(ticker)
-        .history(period="7d", interval="15m", timeout=6)[["Close"]]
-        .dropna()
-    )
-    if intra.empty:
-      return pd.DataFrame(columns=["Close"])
-    idx = pd.to_datetime(intra.index)
-    if idx.tz is not None:
-      idx = idx.tz_convert("Asia/Kolkata").tz_localize(None)
-    else:
-      idx = idx.tz_localize(None)
-    out = pd.DataFrame({"Close": intra["Close"].values}, index=idx)
-    return out.sort_index()
+    df = yf.Ticker(ticker).history(period=period, timeout=10)
+    if df is not None and not df.empty:
+      keep = [
+          c for c in ["Open", "High", "Low", "Close", "Volume"] if c in df.columns
+      ]
+      out = df[keep].dropna().copy()
+      idx = pd.to_datetime(out.index)
+      if idx.tz is not None:
+        idx = idx.tz_localize(None)
+      out.index = idx
+      return out.sort_index()
   except Exception:
-    return pd.DataFrame(columns=["Close"])
+    pass
+  return pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])
 
 
 @st.cache_data(ttl=600)
@@ -506,7 +765,12 @@ def fetch_stock_deep_fundamentals(ticker: str) -> dict:
   info = {}
   div_series = pd.Series(dtype=float)
   inc_df = pd.DataFrame()
+  q_inc_df = pd.DataFrame()
   bs_df = pd.DataFrame()
+  q_bs_df = pd.DataFrame()
+  cf_df = pd.DataFrame()
+  q_cf_df = pd.DataFrame()
+  cal_df = pd.DataFrame()
 
   try:
     t_obj = yf.Ticker(ticker)
@@ -528,13 +792,48 @@ def fetch_stock_deep_fundamentals(ticker: str) -> dict:
       if inc is not None and not inc.empty:
         inc_df = inc.copy()
     except Exception:
-      inc_df = pd.DataFrame()
+      pass
+    try:
+      q_inc = t_obj.quarterly_income_stmt
+      if q_inc is not None and not q_inc.empty:
+        q_inc_df = q_inc.copy()
+    except Exception:
+      pass
     try:
       bs = t_obj.balance_sheet
       if bs is not None and not bs.empty:
         bs_df = bs.copy()
     except Exception:
-      bs_df = pd.DataFrame()
+      pass
+    try:
+      q_bs = t_obj.quarterly_balance_sheet
+      if q_bs is not None and not q_bs.empty:
+        q_bs_df = q_bs.copy()
+    except Exception:
+      pass
+    try:
+      cf = t_obj.cashflow
+      if cf is not None and not cf.empty:
+        cf_df = cf.copy()
+    except Exception:
+      pass
+    try:
+      q_cf = t_obj.quarterly_cashflow
+      if q_cf is not None and not q_cf.empty:
+        q_cf_df = q_cf.copy()
+    except Exception:
+      pass
+    try:
+      cal_raw = t_obj.calendar
+      if isinstance(cal_raw, pd.DataFrame) and not cal_raw.empty:
+        cal_df = cal_raw.copy()
+      elif isinstance(cal_raw, dict) and cal_raw:
+        cal_df = pd.DataFrame({
+            "Event": list(cal_raw.keys()),
+            "Details": [str(v) for v in cal_raw.values()],
+        })
+    except Exception:
+      pass
   except Exception:
     pass
 
@@ -542,7 +841,12 @@ def fetch_stock_deep_fundamentals(ticker: str) -> dict:
       "info": info,
       "dividends": div_series,
       "income_stmt": inc_df,
+      "quarterly_income_stmt": q_inc_df,
       "balance_sheet": bs_df,
+      "quarterly_balance_sheet": q_bs_df,
+      "cashflow": cf_df,
+      "quarterly_cashflow": q_cf_df,
+      "calendar": cal_df,
   }
 
 
@@ -567,87 +871,13 @@ def _extract_statement_rows(
   return None
 
 
-def build_24h_day_series(
-    intra_df: pd.DataFrame, day_str: str, fallback_price: float
-) -> pd.DataFrame:
-  day_start = pd.Timestamp(f"{day_str} 00:00:00")
-  day_end = pd.Timestamp(f"{day_str} 23:45:00")
-  grid = pd.date_range(start=day_start, end=day_end, freq="15min")
-
-  day_pts = intra_df[intra_df.index.strftime("%Y-%m-%d") == day_str]["Close"]
-  prior_pts = intra_df[intra_df.index < day_start]["Close"]
-  seed_val = (
-      float(prior_pts.iloc[-1])
-      if not prior_pts.empty
-      else (float(day_pts.iloc[0]) if not day_pts.empty else fallback_price)
-  )
-
-  s = day_pts.reindex(grid)
-  s.iloc[0] = float(day_pts.iloc[0]) if not day_pts.empty else seed_val
-  s = s.ffill().bfill().fillna(seed_val)
-  is_mkt = (grid.hour >= 9) & (
-      (grid.hour < 15) | ((grid.hour == 15) & (grid.minute <= 30))
-  )
-  return pd.DataFrame(
-      {"Close": s.values, "IsMarketSession": is_mkt}, index=grid
-  )
-
-
-def explain_day_movement(
-    day_df: pd.DataFrame,
-    macro: dict,
-    avg_news_sent: float,
-    headlines: list[dict],
-    sector_beta: float,
-) -> tuple[str, list[str]]:
-  start_p = float(day_df["Close"].iloc[0])
-  end_p = float(day_df["Close"].iloc[-1])
-  high_p = float(day_df["Close"].max())
-  low_p = float(day_df["Close"].min())
-  chg_abs = end_p - start_p
-  chg_pct = (chg_abs / max(start_p, 1e-6)) * 100.0
-  rng_pct = ((high_p - low_p) / max(low_p, 1e-6)) * 100.0
-  direction = (
-      "upward"
-      if chg_abs > 0.05
-      else ("downward" if chg_abs < -0.05 else "flat/sideways")
-  )
-
-  reasons = []
-  vix_pct = macro["vix"]["pct_5d"]
-  usd_pct = macro["usdinr"]["pct_5d"]
-  crude_pct = macro["crude"]["pct_5d"]
-  sp_pct = macro["sp500"]["pct_5d"]
-
-  if abs(vix_pct) >= 1.5:
-    reasons.append(
-        f"India VIX moved {vix_pct:+.1f}% (5D), shifting volatility and stress regime weight."
-    )
-  if abs(crude_pct) >= 1.5:
-    reasons.append(
-        f"WTI Crude moved {crude_pct:+.1f}% (5D), influencing cost & margin expectations."
-    )
-  if abs(usd_pct) >= 0.4:
-    reasons.append(
-        f"USD/INR shifted {usd_pct:+.2f}% (5D), affecting foreign/currency-sensitive flows."
-    )
-  if abs(sp_pct) >= 1.0:
-    reasons.append(
-        f"S&P 500 moved {sp_pct:+.1f}% (5D) alongside a {sector_beta:.2f} sector beta."
-    )
-  if abs(avg_news_sent) >= 0.12 and headlines:
-    top_h = headlines[0]["title"]
-    tone = "bullish" if avg_news_sent > 0 else "bearish"
-    reasons.append(
-        f'Live news sentiment is {tone} ({avg_news_sent:+.2f}), led by: "{top_h}".'
-    )
-  if not reasons:
-    reasons.append(
-        f"Intraday range was {rng_pct:.2f}% (₹{low_p:,.2f}–₹{high_p:,.2f}), driven mainly by sector beta ({sector_beta:.2f}) and regular liquidity."
-    )
-
-  summary = f"Net Move: **{chg_abs:+.2f} ({chg_pct:+.2f}%)** — predominantly **{direction}** (Range: ₹{low_p:,.2f} – ₹{high_p:,.2f})."
-  return summary, reasons
+def _get_latest_val(stmt: pd.DataFrame, row_candidates: list[str]) -> float | None:
+  s = _extract_statement_rows(stmt, row_candidates)
+  if s is not None and not s.empty:
+    val = float(s.iloc[-1])
+    if not np.isnan(val):
+      return val
+  return None
 
 
 def compute_past_2025_to_2026_audit(
@@ -817,34 +1047,45 @@ def fetch_live_macro_signals() -> dict:
 @st.cache_data(ttl=120)
 def fetch_live_news_signals(ticker: str) -> tuple[float, list[dict]]:
   sa = get_sentiment_analyzer()
-  clean_name = ticker.replace(".NS", "")
+  clean_name = ticker.replace(".NS", "").replace(".BO", "")
   headlines = []
 
   try:
-    for item in (yf.Ticker(ticker).news or [])[:10]:
-      title = item.get("title") or item.get("content", {}).get("title", "")
-      link = (
-          item.get("link")
-          or item.get("content", {}).get("canonicalUrl", {}).get("url", "")
+    for item in (yf.Ticker(ticker).news or [])[:12]:
+      content = (
+          item.get("content", {})
+          if isinstance(item.get("content"), dict)
+          else {}
       )
+      title = item.get("title") or content.get("title", "")
+      link = item.get("link") or content.get("canonicalUrl", {}).get("url", "")
+      pub_dt = content.get("pubDate") or item.get("providerPublishTime", "")
+      if isinstance(pub_dt, (int, float)) and pub_dt > 0:
+        pub_str = pd.to_datetime(pub_dt, unit="s").strftime("%Y-%m-%d")
+      elif isinstance(pub_dt, str) and pub_dt:
+        pub_str = pub_dt[:10]
+      else:
+        pub_str = "Recent"
       if title:
-        headlines.append((title.strip(), link, "Yahoo Finance"))
+        headlines.append((title.strip(), link, "Yahoo Finance", pub_str))
   except Exception:
     pass
 
   try:
     rss_url = f"https://news.google.com/rss/search?q={clean_name}+NSE+stock&hl=en-IN&gl=IN&ceid=IN:en"
     feed = feedparser.parse(rss_url)
-    for entry in feed.entries[:10]:
+    for entry in feed.entries[:12]:
+      pub_raw = getattr(entry, "published", "")
+      pub_str = pub_raw[:16] if pub_raw else "Recent"
       headlines.append(
-          (entry.title.strip(), getattr(entry, "link", ""), "Google News")
+          (entry.title.strip(), getattr(entry, "link", ""), "Google News", pub_str)
       )
   except Exception:
     pass
 
   seen = set()
   scored = []
-  for title, link, source in headlines:
+  for title, link, source, pub_str in headlines:
     key = title.lower()
     if key not in seen:
       seen.add(key)
@@ -854,10 +1095,11 @@ def fetch_live_news_signals(ticker: str) -> tuple[float, list[dict]]:
           "score": score,
           "source": source,
           "link": link,
+          "published": pub_str,
       })
 
   avg_sent = float(np.mean([x["score"] for x in scored])) if scored else 0.0
-  return avg_sent, scored[:10]
+  return avg_sent, scored[:12]
 
 
 def fetch_live_spot(ticker: str, fallback: float) -> float:
@@ -1019,11 +1261,13 @@ def run_comparative_analysis(
 trained_bundle = load_trained_params()
 trained_tickers = trained_bundle.get("tickers", {})
 available_tickers = sorted(
-    set(DEFAULT_SECTOR_MAP.keys()) | set(trained_tickers.keys())
+    set(DEFAULT_SECTOR_MAP.keys())
+    | set(trained_tickers.keys())
+    | set(COMPANY_DIRECTORY.keys())
 )
 
 defaults = {
-    "active_page": "Home",
+    "active_page": "Market Overview",
     "active_ticker": "DRREDDY.NS"
     if "DRREDDY.NS" in available_tickers
     else available_tickers[0],
@@ -1048,11 +1292,16 @@ for k, v in defaults.items():
 def render_top_navbar():
   st.markdown('<div class="top-bar">', unsafe_allow_html=True)
   c_brand, c_p0, c_p1, c_p2, c_p3, c_space = st.columns(
-      [2.6, 1.05, 2.05, 1.65, 1.85, 1.2]
+      [2.6, 1.55, 1.65, 1.85, 1.95, 0.8]
   )
   with c_brand:
     st.markdown(
-        '<div class="brand-title">📊 Indian Equity Regime Studio</div>',
+        """
+        <div class="brand-title">
+          EQUITAS
+          <span class="brand-sub">Equity Intelligence Platform</span>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
   page_cols = [c_p0, c_p1, c_p2, c_p3]
@@ -1130,11 +1379,11 @@ def render_home_page():
   with h_left:
     st.markdown(
         """
+        <div class="hero-descriptor">EQUITY INTELLIGENCE PLATFORM</div>
         <h1 class="hero-main-title">
-          INDIAN EQUITY<br>
-          <span class="hero-accent-purple">REGIME</span> <span class="hero-accent-teal">STUDIO</span>
+          <span class="hero-accent-purple">EQUI</span><span class="hero-accent-teal">TAS</span>
         </h1>
-        <div class="hero-tagline">Understand the Market. Evaluate the Fundamentals. Anticipate the Regimes.</div>
+        <div class="hero-tagline">Understand. Analyse. Anticipate.</div>
         <div class="hero-desc">
           A unified analytical platform designed to explore Indian equities through financial statement analysis,
           market behaviour, quantitative modelling and forward looking risk assessment.
@@ -1188,8 +1437,8 @@ def render_home_page():
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="background:rgba(45,212,191,0.16); border:1px solid rgba(45,212,191,0.4); border-radius:10px; padding:8px 11px; font-size:1.25rem;">📈</div>
             <div>
-              <div class="mod-title">01. STOCK 360°</div>
-              <div class="mod-sub-teal">Complete Equity Intelligence</div>
+              <div class="mod-title">01. COMPANY INTELLIGENCE</div>
+              <div class="mod-sub-teal">Complete Equity Research Workspace</div>
             </div>
           </div>
           <div class="mod-copy">
@@ -1209,12 +1458,12 @@ def render_home_page():
         unsafe_allow_html=True,
     )
     if st.button(
-        "Explore Stock 360°  →",
+        "Launch Equity Research  →",
         key="cta_s360",
         use_container_width=True,
         type="secondary",
     ):
-      st.session_state.active_page = "Stock Deep-Dive (Everything)"
+      st.session_state.active_page = "Equity Research"
       st.rerun()
 
   with c2:
@@ -1224,12 +1473,12 @@ def render_home_page():
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="background:rgba(167,139,250,0.16); border:1px solid rgba(167,139,250,0.42); border-radius:10px; padding:8px 11px; font-size:1.25rem;">📉</div>
             <div>
-              <div class="mod-title">02. REGIME FORECASTER</div>
-              <div class="mod-sub-purple">Quantitative Market Intelligence</div>
+              <div class="mod-title">02. MARKET REGIME ENGINE</div>
+              <div class="mod-sub-purple">Quantitative Regime Intelligence</div>
             </div>
           </div>
           <div class="mod-copy">
-            The original regime switching analytical engine. Explore historical market movements, evaluate previous forecasts
+            The regime switching analytical engine. Explore historical market movements, evaluate previous forecasts
             against actual outcomes and simulate future market behaviour under normal and stressed market conditions.
           </div>
           <div class="feat-grid">
@@ -1245,12 +1494,12 @@ def render_home_page():
         unsafe_allow_html=True,
     )
     if st.button(
-        "Explore Regime Forecaster  →",
+        "Launch Regime Intelligence  →",
         key="cta_og",
         use_container_width=True,
         type="secondary",
     ):
-      st.session_state.active_page = "OG Regime Studio"
+      st.session_state.active_page = "Regime Intelligence"
       st.rerun()
 
   with c3:
@@ -1260,8 +1509,8 @@ def render_home_page():
           <div style="display:flex; align-items:center; gap:12px;">
             <div style="background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.4); border-radius:10px; padding:8px 11px; font-size:1.25rem;">⚖️</div>
             <div>
-              <div class="mod-title">03. PEER COMPARISON</div>
-              <div class="mod-sub-amber">Comparative Equity Research</div>
+              <div class="mod-title">03. EQUITY COMPARATOR</div>
+              <div class="mod-sub-amber">Comparative Equity Analytics</div>
             </div>
           </div>
           <div class="mod-copy">
@@ -1281,12 +1530,12 @@ def render_home_page():
         unsafe_allow_html=True,
     )
     if st.button(
-        "Compare Stocks  →",
+        "Launch Comparative Analytics  →",
         key="cta_comp",
         use_container_width=True,
         type="secondary",
     ):
-      st.session_state.active_page = "Comparative Analysis"
+      st.session_state.active_page = "Comparative Analytics"
       st.rerun()
 
   avatar_html = '<div class="creator-avatar">DP</div>'
@@ -1305,7 +1554,7 @@ def render_home_page():
       f"""
       <div class="creator-box">
         <div style="font-size:0.95rem; font-weight:800; color:#f8fafc; letter-spacing:0.03em; margin-bottom:12px;">
-          THE THINKING BEHIND THE PLATFORM
+          THE THINKING BEHIND EQUITAS
         </div>
         <div style="display:flex; gap:24px; align-items:center; flex-wrap:wrap;">
           <div style="display:flex; gap:14px; align-items:center; min-width:270px;">
@@ -1319,639 +1568,1762 @@ def render_home_page():
           </div>
           <div style="border-left:1px solid rgba(148,163,184,0.22); padding-left:20px; max-width:680px; color:#cbd5e1; font-size:0.9rem; line-height:1.5;">
             Interested in financial modelling, equity research, market analytics and the application of quantitative methods to investment analysis.
-            Indian Equity Regime Studio was developed as an exploration of how financial data, statistical modelling and interactive technology can come together to create a more comprehensive approach to understanding equities.
+            EQUITAS was developed as an exploration of how financial data, statistical modelling and interactive technology can come together to create an institutional-grade equity intelligence platform.
           </div>
         </div>
       </div>
       <div class="footer-bar">
-        INDIAN EQUITY REGIME STUDIO &nbsp;|&nbsp; Built for analytical exploration of Indian equity markets. &nbsp;•&nbsp; Created by Drishti Poddar.
+        EQUITAS &nbsp;|&nbsp; EQUITY INTELLIGENCE PLATFORM &nbsp;|&nbsp; Understand. Analyse. Anticipate. &nbsp;•&nbsp; Created by Drishti Poddar.
       </div>
       """,
       unsafe_allow_html=True,
   )
+  # ==============================================================================
+# EQUITAS COMPANY RESEARCH WORKSPACE (EQUITY RESEARCH)
+# ==============================================================================
+def _fmt_inr_cr(val: float | None) -> str:
+  if val is None or (isinstance(val, float) and np.isnan(val)):
+    return "Unavailable"
+  return f"₹{float(val) / 1e7:,.2f} Cr"
+
+
+def _fmt_num(
+    val: float | None, suffix: str = "", prefix: str = "", dec: int = 2
+) -> str:
+  if val is None or (isinstance(val, float) and np.isnan(val)):
+    return "Unavailable"
+  return f"{prefix}{float(val):,.{dec}f}{suffix}"
+
+
+def _fmt_pct_ratio(val: float | None, already_pct: bool = False) -> str:
+  if val is None or (isinstance(val, float) and np.isnan(val)):
+    return "Unavailable"
+  num = float(val) if already_pct else float(val) * 100.0
+  return f"{num:.2f}%"
+
+
+def _build_formatted_statement_table(
+    stmt: pd.DataFrame, max_rows: int = 28
+) -> pd.DataFrame:
+  if stmt is None or stmt.empty:
+    return pd.DataFrame()
+  df = stmt.iloc[:max_rows, :5].copy()
+  col_dates = [str(c)[:10] for c in df.columns]
+  df.columns = col_dates
+  out = pd.DataFrame(index=df.index)
+  out.index.name = "Line Item (₹ Crores)"
+  for col in col_dates:
+    out[col] = df[col].apply(
+        lambda x: round(float(x) / 1e7, 2) if pd.notna(x) else np.nan
+    )
+  if len(col_dates) >= 2:
+    latest_c, prev_c = col_dates[0], col_dates[1]
+    growth_vals = []
+    for idx in out.index:
+      v0, v1 = out.loc[idx, latest_c], out.loc[idx, prev_c]
+      if pd.notna(v0) and pd.notna(v1) and abs(v1) > 1e-6:
+        growth_vals.append(round(((v0 - v1) / abs(v1)) * 100.0, 2))
+      else:
+        growth_vals.append(np.nan)
+    out["YoY / QoQ (%)"] = growth_vals
+  return out
 
 
 def render_stock_deep_dive_page():
-  st.markdown(
-      """
-      <div class="page-header">
-        <div class="page-header-title">Stock Deep-Dive — Complete Equity &amp; Financial Profile</div>
-        <div class="page-header-sub">
-          Real-time price movement, P/E valuation multiples, dividend payout history, Profit &amp; Loss (P&amp;L), and Balance Sheet (B/S)
-        </div>
-      </div>
-      """,
-      unsafe_allow_html=True,
+  # --- 1. TOP COMPANY SEARCH & AUTOCOMPLETE BAR ---
+  search_options = []
+  option_to_ticker = {}
+  for sym in available_tickers:
+    co_label = COMPANY_DIRECTORY.get(sym, sym.replace(".NS", ""))
+    disp = f"{co_label}  —  {sym}"
+    search_options.append(disp)
+    option_to_ticker[disp] = sym
+
+  curr_sym = st.session_state.active_ticker
+  curr_disp = next(
+      (k for k, v in option_to_ticker.items() if v == curr_sym),
+      search_options[0],
   )
 
-  ticker, sector, _ = render_inline_stock_picker("s360")
-  clean = load_history_panel(ticker, sector)
-  fallback_spot = float(clean["stock"].iloc[-1])
-  spot = fetch_live_spot(ticker, fallback_spot)
+  sc_col1, sc_col2, sc_col3 = st.columns([2.5, 1.5, 1.0])
+  with sc_col1:
+    selected_disp = st.selectbox(
+        "Search Indian Listed Company (Type Name or NSE/BSE Symbol)",
+        options=search_options,
+        index=search_options.index(curr_disp)
+        if curr_disp in search_options
+        else 0,
+        key="crw_company_search_dd",
+    )
+  with sc_col2:
+    direct_ticker_input = (
+        st.text_input(
+            "Direct NSE / BSE Symbol Lookup",
+            "",
+            placeholder="e.g. TATAMOTORS.NS or RELIANCE.BO",
+            key="crw_direct_ticker",
+        )
+        .strip()
+        .upper()
+    )
+  with sc_col3:
+    st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
+    if st.button(
+        "Refresh Live Data", key="crw_refresh_btn", use_container_width=True
+    ):
+      st.cache_data.clear()
+      st.rerun()
+
+  ticker = (
+      direct_ticker_input
+      if direct_ticker_input
+      else option_to_ticker.get(selected_disp, curr_sym)
+  )
+  if "." not in ticker and not ticker.startswith("^"):
+    ticker = f"{ticker}.NS"
+  st.session_state.active_ticker = ticker
+
+  cal = trained_tickers.get(ticker, {})
+  sector_bench = cal.get("sector") or DEFAULT_SECTOR_MAP.get(ticker, "^NSEI")
+
+  ohlcv_max = fetch_ohlcv_history(ticker, period="max")
+  clean_panel = load_history_panel(ticker, sector_bench)
   fund_pack = fetch_stock_deep_fundamentals(ticker)
   info = fund_pack["info"]
   div_s = fund_pack["dividends"]
-  inc_df = fund_pack["income_stmt"]
-  bs_df = fund_pack["balance_sheet"]
+  inc_ann = fund_pack["income_stmt"]
+  inc_qtr = fund_pack["quarterly_income_stmt"]
+  bs_ann = fund_pack["balance_sheet"]
+  bs_qtr = fund_pack["quarterly_balance_sheet"]
+  cf_ann = fund_pack["cashflow"]
+  cf_qtr = fund_pack["quarterly_cashflow"]
+  cal_events_df = fund_pack["calendar"]
 
-  company_name = info.get("longName") or info.get("shortName") or ticker
-  pe_val = info.get("trailingPE")
-  fwd_pe_val = info.get("forwardPE")
-  div_rate = info.get("dividendRate")
-  payout_ratio = info.get("payoutRatio")
-  div_yield = info.get("dividendYield")
+  fallback_spot = (
+      float(ohlcv_max["Close"].iloc[-1])
+      if not ohlcv_max.empty
+      else float(clean_panel["stock"].iloc[-1])
+  )
+  spot = fetch_live_spot(ticker, fallback_spot)
+
+  prev_close = info.get("previousClose") or info.get("regularMarketPreviousClose")
+  if prev_close is None and len(ohlcv_max) >= 2:
+    prev_close = float(ohlcv_max["Close"].iloc[-2])
+  elif prev_close is None and len(clean_panel) >= 2:
+    prev_close = float(clean_panel["stock"].iloc[-2])
+
+  if prev_close is not None and float(prev_close) > 0:
+    day_chg = spot - float(prev_close)
+    day_chg_pct = (day_chg / float(prev_close)) * 100.0
+  else:
+    day_chg = 0.0
+    day_chg_pct = 0.0
+
+  wk52_high = info.get("fiftyTwoWeekHigh")
+  wk52_low = info.get("fiftyTwoWeekLow")
+  if (wk52_high is None or wk52_low is None) and not ohlcv_max.empty:
+    tail_252 = ohlcv_max.tail(252)
+    wk52_high = float(tail_252["High"].max())
+    wk52_low = float(tail_252["Low"].min())
+
+  range_pos_pct = 50.0
+  if (
+      wk52_high is not None
+      and wk52_low is not None
+      and float(wk52_high) > float(wk52_low)
+  ):
+    range_pos_pct = float(
+        np.clip(
+            ((spot - float(wk52_low)) / (float(wk52_high) - float(wk52_low)))
+            * 100.0,
+            2.0,
+            98.0,
+        )
+    )
+
+  company_name = (
+      info.get("longName")
+      or info.get("shortName")
+      or COMPANY_DIRECTORY.get(ticker, ticker.replace(".NS", ""))
+  )
+  sector_name = info.get("sector") or "Indian Listed Equity"
+  industry_name = info.get("industry") or "Capital Markets"
+  exchange_code = (
+      "NSE"
+      if ticker.endswith(".NS")
+      else ("BSE" if ticker.endswith(".BO") else "INDIA")
+  )
+  base_sym = ticker.replace(".NS", "").replace(".BO", "")
+  long_summary = info.get("longBusinessSummary") or (
+      f"{company_name} ({ticker}) is listed on the National Stock Exchange of India. "
+      f"Detailed business segment filings from Yahoo Finance are currently limited for this symbol."
+  )
+  short_summary = (
+      long_summary[:240].rsplit(" ", 1)[0] + "..."
+      if len(long_summary) > 240
+      else long_summary
+  )
+
+  website_url = info.get("website", "")
+  logo_url = ""
+  if website_url:
+    try:
+      domain = urlparse(website_url).netloc.replace("www.", "")
+      if domain:
+        logo_url = f"https://logo.clearbit.com/{domain}"
+    except Exception:
+      logo_url = ""
+  initials = (
+      "".join([w[0] for w in company_name.split()[:2] if w]).upper()
+      or base_sym[:2]
+  )
+  if logo_url:
+    logo_html = (
+        f'<img src="{logo_url}" alt="{initials}" '
+        f'style="width:42px; height:42px; object-fit:contain;" '
+        f'onerror="this.style.display=\'none\'; this.nextElementSibling.style.display=\'flex\';" />'
+        f'<div class="crw-logo-fallback" style="display:none;">{initials}</div>'
+    )
+  else:
+    logo_html = f'<div class="crw-logo-fallback">{initials}</div>'
+
   mkt_cap = info.get("marketCap")
+  ent_val = info.get("enterpriseValue")
+  pe_trailing = info.get("trailingPE")
+  pe_forward = info.get("forwardPE")
+  pb_ratio = info.get("priceToBook")
+  ev_ebitda = info.get("enterpriseToEbitda")
+  price_to_sales = info.get("priceToSalesTrailing12Months")
+  peg_ratio = info.get("pegRatio")
+  eps_trailing = info.get("trailingEps")
+  div_yield = info.get("dividendYield")
+  roe_val = info.get("returnOnEquity")
 
-  start_1y = float(clean["stock"].tail(252).iloc[0])
-  ret_1y = ((spot / max(start_1y, 1e-6)) - 1.0) * 100.0
+  ebit_latest = _get_latest_val(inc_ann, ["EBIT", "Operating Income"])
+  tot_assets_latest = _get_latest_val(bs_ann, ["Total Assets"])
+  curr_liab_latest = _get_latest_val(
+      bs_ann, ["Current Liabilities", "Total Current Liabilities"]
+  )
+  roce_val = None
+  if (
+      ebit_latest is not None
+      and tot_assets_latest is not None
+      and curr_liab_latest is not None
+  ):
+    cap_employed = tot_assets_latest - curr_liab_latest
+    if cap_employed > 0:
+      roce_val = ebit_latest / cap_employed
 
-  m1, m2, m3, m4, m5 = st.columns(5)
-  m1.metric("Spot Price", f"₹{spot:,.2f}", f"{ret_1y:+.2f}% (1Y)")
-  m2.metric(
-      "Trailing P/E",
-      f"{float(pe_val):.2f}x" if pe_val is not None else "N/A",
-      f"Fwd P/E: {float(fwd_pe_val):.2f}x"
-      if fwd_pe_val is not None
-      else "Fwd P/E: N/A",
-  )
-  m3.metric(
-      "Dividend / Share (Ann.)",
-      f"₹{float(div_rate):.2f}" if div_rate is not None else "N/A",
-      f"Yield: {float(div_yield)*100:.2f}%"
-      if div_yield is not None
-      else "Yield: N/A",
-  )
-  m4.metric(
-      "Dividend Payout Ratio",
-      f"{float(payout_ratio)*100:.1f}%"
-      if payout_ratio is not None
-      else "N/A",
-      "Earnings distributed",
-  )
-  m5.metric(
-      "Market Cap",
-      f"₹{float(mkt_cap)/1e7:,.0f} Cr"
-      if mkt_cap is not None
-      else company_name[:20],
-      company_name[:28],
-  )
+  delta_cls = "crw-delta-pos" if day_chg >= 0 else "crw-delta-neg"
+  delta_arrow = "▲" if day_chg >= 0 else "▼"
 
-  st.markdown("#### 1. Real-Time & Historical Price Movement")
-  price_fig = go.Figure()
-  price_fig.add_trace(
-      go.Scatter(
-          x=clean.index,
-          y=clean["stock"],
-          mode="lines",
-          line=dict(color="#38bdf8", width=2.4),
-          name=f"{ticker} Close (₹)",
-      )
-  )
-  price_fig.add_hline(
-      y=spot,
-      line=dict(color="#34d399", width=1.4, dash="dash"),
-      annotation_text=f"Live Spot: ₹{spot:,.2f}",
-      annotation_position="top left",
-      annotation_font=dict(color="#34d399", size=11),
-  )
-  price_fig.update_layout(
-      height=350,
-      paper_bgcolor="rgba(0,0,0,0)",
-      plot_bgcolor="rgba(17, 24, 39, 0.45)",
-      font=dict(color="#e5e7eb", size=12),
-      margin=dict(l=15, r=15, t=30, b=15),
-      yaxis=dict(title="Price (₹)", gridcolor="rgba(148, 163, 184, 0.12)"),
-      xaxis=dict(gridcolor="rgba(148, 163, 184, 0.12)"),
-      hovermode="x unified",
-  )
-  st.plotly_chart(price_fig, use_container_width=True)
-
-  st.markdown("#### 2. P/E Valuation & Dividend Payout")
-  pe_col, div_col = st.columns(2)
-
-  with pe_col:
-    pe_fig = go.Figure()
-    pe_labels = []
-    pe_vals = []
-    if pe_val is not None:
-      pe_labels.append("Trailing P/E")
-      pe_vals.append(float(pe_val))
-    if fwd_pe_val is not None:
-      pe_labels.append("Forward P/E")
-      pe_vals.append(float(fwd_pe_val))
-    if not pe_vals:
-      pe_labels = ["Trailing P/E (N/A)"]
-      pe_vals = [0.0]
-    pe_fig.add_trace(
-        go.Bar(
-            x=pe_labels,
-            y=pe_vals,
-            marker_color=["#8b5cf6", "#38bdf8"][: len(pe_vals)],
-            text=[f"{v:.2f}x" for v in pe_vals],
-            textposition="outside",
-        )
-    )
-    pe_fig.update_layout(
-        height=290,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=30, b=15),
-        yaxis=dict(
-            title="P/E Multiple (x)", gridcolor="rgba(148, 163, 184, 0.12)"
-        ),
-    )
-    st.plotly_chart(pe_fig, use_container_width=True)
-    st.dataframe(
-        pd.DataFrame({
-            "Valuation Metric": [
-                "Trailing P/E",
-                "Forward P/E",
-                "Price / Book",
-                "EV / EBITDA",
-            ],
-            "Value": [
-                f"{float(pe_val):.2f}x" if pe_val is not None else "N/A",
-                f"{float(fwd_pe_val):.2f}x" if fwd_pe_val is not None else "N/A",
-                f"{float(info['priceToBook']):.2f}x"
-                if info.get("priceToBook") is not None
-                else "N/A",
-                f"{float(info['enterpriseToEbitda']):.2f}x"
-                if info.get("enterpriseToEbitda") is not None
-                else "N/A",
-            ],
-        }),
-        hide_index=True,
-        use_container_width=True,
-    )
-
-  with div_col:
-    div_fig = go.Figure()
-    if not div_s.empty:
-      yr_divs = div_s.groupby(div_s.index.year).sum().tail(8)
-      div_fig.add_trace(
-          go.Bar(
-              x=[str(y) for y in yr_divs.index],
-              y=yr_divs.values,
-              marker_color="#34d399",
-              text=[f"₹{v:.2f}" for v in yr_divs.values],
-              textposition="outside",
-              name="Annual Dividend / Share (₹)",
-          )
-      )
-      div_table = pd.DataFrame({
-          "Year": [str(y) for y in yr_divs.index],
-          "Annual Dividend / Share (₹)": [
-              round(float(v), 2) for v in yr_divs.values
-          ],
-      })
-    else:
-      p_val = (
-          float(payout_ratio) * 100.0 if payout_ratio is not None else 0.0
-      )
-      div_fig.add_trace(
-          go.Bar(
-              x=["Payout Ratio (%)", "Retained Earnings (%)"],
-              y=[p_val, max(100.0 - p_val, 0.0)],
-              marker_color=["#34d399", "#64748b"],
-          )
-      )
-      div_table = pd.DataFrame({
-          "Dividend Metric": ["Payout Ratio (%)", "Dividend Yield (%)"],
-          "Value": [
-              f"{p_val:.1f}%",
-              f"{float(div_yield)*100:.2f}%"
-              if div_yield is not None
-              else "N/A",
-          ],
-      })
-    div_fig.update_layout(
-        height=290,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=30, b=15),
-        yaxis=dict(
-            title="Dividend (₹) / Share",
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-    )
-    st.plotly_chart(div_fig, use_container_width=True)
-    st.dataframe(div_table, hide_index=True, use_container_width=True)
-
-  st.markdown("#### 3. Profit & Loss (Income Statement)")
-  rev_s = _extract_statement_rows(
-      inc_df, ["Total Revenue", "Operating Revenue", "Revenue"]
-  )
-  ebitda_s = _extract_statement_rows(inc_df, ["EBITDA", "Operating Income"])
-  ni_s = _extract_statement_rows(
-      inc_df, ["Net Income", "Net Income Common Stockholders"]
-  )
-  pl_fig = go.Figure()
-  if rev_s is not None and not rev_s.empty:
-    pl_fig.add_trace(
-        go.Bar(
-            x=[str(d)[:10] for d in rev_s.index],
-            y=rev_s.values / 1e7,
-            name="Revenue (₹ Cr)",
-            marker_color="#38bdf8",
-        )
-    )
-  if ebitda_s is not None and not ebitda_s.empty:
-    pl_fig.add_trace(
-        go.Bar(
-            x=[str(d)[:10] for d in ebitda_s.index],
-            y=ebitda_s.values / 1e7,
-            name="EBITDA / Op. Income (₹ Cr)",
-            marker_color="#34d399",
-        )
-    )
-  if ni_s is not None and not ni_s.empty:
-    pl_fig.add_trace(
-        go.Bar(
-            x=[str(d)[:10] for d in ni_s.index],
-            y=ni_s.values / 1e7,
-            name="Net Income (₹ Cr)",
-            marker_color="#a78bfa",
-        )
-    )
-  if not pl_fig.data:
-    st.info(
-        "Profit & Loss statement data is currently unavailable for this ticker."
-    )
-  else:
-    pl_fig.update_layout(
-        barmode="group",
-        height=320,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=30, b=15),
-        yaxis=dict(
-            title="Amount (₹ Crores)", gridcolor="rgba(148, 163, 184, 0.12)"
-        ),
-        hovermode="x unified",
-    )
-    st.plotly_chart(pl_fig, use_container_width=True)
-    pl_disp = inc_df.iloc[:14, :4].copy()
-    pl_disp.columns = [str(c)[:10] for c in pl_disp.columns]
-    st.dataframe(pl_disp, use_container_width=True)
-
-  st.markdown("#### 4. Balance Sheet (Assets, Liabilities & Equity)")
-  assets_s = _extract_statement_rows(bs_df, ["Total Assets"])
-  liab_s = _extract_statement_rows(
-      bs_df,
-      [
-          "Total Liabilities Net Minority Interest",
-          "Total Liabilities",
-          "Current Liabilities",
-      ],
-  )
-  eq_s = _extract_statement_rows(
-      bs_df,
-      [
-          "Stockholders Equity",
-          "Total Equity Gross Minority Interest",
-          "Common Stock Equity",
-      ],
-  )
-  bs_fig = go.Figure()
-  if assets_s is not None and not assets_s.empty:
-    bs_fig.add_trace(
-        go.Bar(
-            x=[str(d)[:10] for d in assets_s.index],
-            y=assets_s.values / 1e7,
-            name="Total Assets (₹ Cr)",
-            marker_color="#10b981",
-        )
-    )
-  if liab_s is not None and not liab_s.empty:
-    bs_fig.add_trace(
-        go.Bar(
-            x=[str(d)[:10] for d in liab_s.index],
-            y=liab_s.values / 1e7,
-            name="Total Liabilities (₹ Cr)",
-            marker_color="#f43f5e",
-        )
-    )
-  if eq_s is not None and not eq_s.empty:
-    bs_fig.add_trace(
-        go.Bar(
-            x=[str(d)[:10] for d in eq_s.index],
-            y=eq_s.values / 1e7,
-            name="Shareholders' Equity (₹ Cr)",
-            marker_color="#f59e0b",
-        )
-    )
-  if not bs_fig.data:
-    st.info("Balance Sheet data is currently unavailable for this ticker.")
-  else:
-    bs_fig.update_layout(
-        barmode="group",
-        height=320,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=30, b=15),
-        yaxis=dict(
-            title="Amount (₹ Crores)", gridcolor="rgba(148, 163, 184, 0.12)"
-        ),
-        hovermode="x unified",
-    )
-    st.plotly_chart(bs_fig, use_container_width=True)
-    bs_disp = bs_df.iloc[:14, :4].copy()
-    bs_disp.columns = [str(c)[:10] for c in bs_disp.columns]
-    st.dataframe(bs_disp, use_container_width=True)
-
-
-def render_og_regime_studio_page():
+  # --- 2. COMPANY IDENTITY HEADER ---
   st.markdown(
-      """
-      <div class="page-header">
-        <div class="page-header-title">OG Regime Studio — Real-Time, Past Audit &amp; Forward Cone</div>
-        <div class="page-header-sub">
-          Switch across Real-Time Movement, Last Year Prediction vs. Present, and Next Year Monte Carlo Regime Forecasts
+      f"""
+      <div class="crw-header">
+        <div class="crw-top-grid">
+          <div class="crw-identity">
+            <div class="crw-logo-box">{logo_html}</div>
+            <div>
+              <h1 class="crw-co-name">{company_name}</h1>
+              <div class="crw-badges">
+                <span class="crw-badge-ticker">{exchange_code}: {ticker}</span>
+                <span class="crw-badge-bse">BSE Alt: {base_sym}.BO</span>
+                <span class="crw-badge-sector">{sector_name} &nbsp;•&nbsp; {industry_name}</span>
+              </div>
+              <div class="crw-short-desc">{short_summary}</div>
+            </div>
+          </div>
+          <div class="crw-quote-block">
+            <div class="crw-price-main">₹{spot:,.2f}</div>
+            <div class="{delta_cls}">{delta_arrow} ₹{abs(day_chg):,.2f} ({day_chg_pct:+.2f}%) Today</div>
+            <div class="crw-sub-pills">
+              <span>MCap: <b style="color:#f8fafc;">{_fmt_inr_cr(mkt_cap)}</b></span>
+              <span>P/E: <b style="color:#f8fafc;">{_fmt_num(pe_trailing, 'x')}</b></span>
+              <span>P/B: <b style="color:#f8fafc;">{_fmt_num(pb_ratio, 'x')}</b></span>
+            </div>
+            <div class="crw-range-wrap">
+              <div class="crw-range-labels">
+                <span>52W Low: {_fmt_num(wk52_low, '', '₹')}</span>
+                <span>52W Range</span>
+                <span>52W High: {_fmt_num(wk52_high, '', '₹')}</span>
+              </div>
+              <div class="crw-range-track">
+                <div class="crw-range-dot" style="left:{range_pos_pct:.1f}%;"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       """,
       unsafe_allow_html=True,
   )
 
-  ticker, sector, cal = render_inline_stock_picker("og_rf")
+  # --- 3. MARKET SNAPSHOT (8 HORIZONTAL METRICS WITH TOOLTIPS) ---
+  snap_items = [
+      (
+          "Market Cap",
+          _fmt_inr_cr(mkt_cap),
+          "Total equity market value (Current Share Price × Total Outstanding Shares).",
+      ),
+      (
+          "Enterprise Value",
+          _fmt_inr_cr(ent_val),
+          "Total firm value including debt and minority interest, minus cash & equivalents.",
+      ),
+      (
+          "P/E Ratio",
+          _fmt_num(pe_trailing, "x"),
+          "Trailing 12-month Price-to-Earnings ratio (Market Price / Trailing EPS).",
+      ),
+      (
+          "P/B Ratio",
+          _fmt_num(pb_ratio, "x"),
+          "Price-to-Book ratio comparing market capitalization to net book value of equity.",
+      ),
+      (
+          "Trailing EPS",
+          _fmt_num(eps_trailing, "", "₹"),
+          "Trailing 12-month Diluted Earnings Per Share attributable to shareholders.",
+      ),
+      (
+          "Dividend Yield",
+          _fmt_pct_ratio(div_yield, already_pct=False),
+          "Annualized dividend per share expressed as a percentage of current share price.",
+      ),
+      (
+          "ROE",
+          _fmt_pct_ratio(roe_val, already_pct=False),
+          "Return on Equity: Net Income divided by Average Shareholders' Equity.",
+      ),
+      (
+          "ROCE (Calc)",
+          _fmt_pct_ratio(roce_val, already_pct=False),
+          "Return on Capital Employed: EBIT / (Total Assets − Current Liabilities).",
+      ),
+  ]
+  snap_cells_html = "".join([
+      f"""
+      <div class="crw-snap-cell" title="{tip}">
+        <div class="crw-snap-lbl"><span>{lbl}</span><span class="crw-info-icon">i</span></div>
+        <div class="crw-snap-val">{val}</div>
+      </div>
+      """
+      for lbl, val, tip in snap_items
+  ])
+  st.markdown(
+      f'<div class="crw-snapshot-grid">{snap_cells_html}</div>',
+      unsafe_allow_html=True,
+  )
 
+  # --- 4. STICKY WORKSPACE SECTION NAVIGATION ---
+  st.markdown(
+      f"""
+      <div class="crw-sticky-nav">
+        <div class="crw-nav-links">
+          <a class="crw-nav-link" href="#sec-overview">Overview</a>
+          <a class="crw-nav-link" href="#sec-chart">Price Chart</a>
+          <a class="crw-nav-link" href="#sec-financials">Financials</a>
+          <a class="crw-nav-link" href="#sec-valuation">Valuation</a>
+          <a class="crw-nav-link" href="#sec-profitability">Profitability</a>
+          <a class="crw-nav-link" href="#sec-dividends">Dividends</a>
+          <a class="crw-nav-link" href="#sec-technicals">Technicals</a>
+          <a class="crw-nav-link" href="#sec-risk">Risk</a>
+          <a class="crw-nav-link" href="#sec-news">News</a>
+        </div>
+        <div style="font-size:0.76rem; color:#64748b;">
+          EQUITAS Research Terminal &nbsp;•&nbsp; Source: Yahoo Finance / NSE &nbsp;•&nbsp; {time.strftime("%H:%M:%S IST")}
+        </div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  # --- SECTION A: EXPANDABLE COMPANY OVERVIEW ---
+  st.markdown('<div id="sec-overview"></div>', unsafe_allow_html=True)
   with st.expander(
-      "Simulation Horizon, Scenario Presets & Signal Weights", expanded=False
+      f"Company Overview & Operating Profile — {company_name}", expanded=False
   ):
-    sc1, sc2, sc3 = st.columns(3)
-    forecast_days = sc1.slider(
-        "Forecast Horizon (Trading Days)",
-        30,
-        252,
-        key="forecast_days",
+    ov_c1, ov_c2 = st.columns([2.2, 1.0])
+    with ov_c1:
+      st.markdown("**Business Model & Operations**")
+      st.write(long_summary)
+    with ov_c2:
+      hq_parts = [
+          p
+          for p in [info.get("city"), info.get("state"), info.get("country")]
+          if p
+      ]
+      hq_str = ", ".join(hq_parts) if hq_parts else "India"
+      emp_cnt = info.get("fullTimeEmployees")
+      ov_meta = pd.DataFrame({
+          "Attribute": [
+              "Sector",
+              "Industry",
+              "Benchmark Index",
+              "Headquarters",
+              "Full-Time Employees",
+              "Corporate Website",
+          ],
+          "Details": [
+              sector_name,
+              industry_name,
+              sector_bench,
+              hq_str,
+              f"{int(emp_cnt):,}" if emp_cnt is not None else "Unavailable",
+              website_url if website_url else "Unavailable",
+          ],
+      })
+      st.dataframe(ov_meta, hide_index=True, use_container_width=True)
+
+  # --- SECTION B: INTERACTIVE STOCK PERFORMANCE CHART ---
+  st.markdown('<div id="sec-chart"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Interactive Stock Price &amp; Performance Workspace</div>
+      <div class="crw-sec-sub">Multi-timeframe Candlestick &amp; Line terminal with moving average overlays, volume bars, and return attribution</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  ctrl_1, ctrl_2, ctrl_3, ctrl_4 = st.columns([1.2, 1.2, 2.0, 1.6])
+  with ctrl_1:
+    chart_type = st.radio(
+        "Chart Style",
+        ["Candlestick", "Line"],
+        horizontal=True,
+        key="dd_chart_style_radio",
     )
-    n_paths = sc2.selectbox(
-        "Monte Carlo Paths",
-        [1000, 2000, 3000],
-        index=[1000, 2000, 3000].index(st.session_state.n_paths),
-        key="n_paths_sel",
+  with ctrl_2:
+    bar_interval = st.selectbox(
+        "Bar Frequency",
+        ["Daily", "Weekly", "Monthly"],
+        index=0,
+        key="dd_bar_freq_sel",
     )
-    st.session_state.n_paths = n_paths
-    with sc3:
-      st.caption("Quick Scenario Presets")
-      b_col1, b_col2, b_col3 = st.columns(3)
-      if b_col1.button("Bullish", use_container_width=True):
-        st.session_state.w_news = 1.4
-        st.session_state.w_macro = 1.0
-        st.session_state.w_tech = 1.3
-        st.session_state.w_shift = 0.06
-      if b_col2.button("Stress", use_container_width=True):
-        st.session_state.w_news = 1.5
-        st.session_state.w_macro = 1.6
-        st.session_state.w_tech = 1.0
-        st.session_state.w_shift = -0.08
-      if b_col3.button("Reset", use_container_width=True):
-        st.session_state.w_news = 1.0
-        st.session_state.w_macro = 1.0
-        st.session_state.w_tech = 1.0
-        st.session_state.w_shift = 0.0
-
-    w1, w2, w3, w4 = st.columns(4)
-    news_weight = w1.slider("News Weight", 0.0, 2.5, key="w_news", step=0.1)
-    macro_weight = w2.slider("Macro Weight", 0.0, 2.5, key="w_macro", step=0.1)
-    tech_fund_weight = w3.slider(
-        "Tech & Fund. Weight", 0.0, 2.5, key="w_tech", step=0.1
+  with ctrl_3:
+    tf_choice = st.radio(
+        "Timeframe",
+        ["1M", "3M", "6M", "1Y", "3Y", "5Y", "MAX"],
+        index=3,
+        horizontal=True,
+        key="dd_tf_radio",
     )
-    manual_drift_shift = w4.slider(
-        "Manual Drift Override", -0.20, 0.20, key="w_shift", step=0.01
+  with ctrl_4:
+    ma_overlays = st.multiselect(
+        "Moving Averages",
+        ["20 SMA", "50 SMA", "200 SMA"],
+        default=["20 SMA", "50 SMA"],
+        key="dd_chart_ma_sel",
     )
 
-  forecast_days = st.session_state.forecast_days
-  n_paths = st.session_state.n_paths
-  news_weight = st.session_state.w_news
-  macro_weight = st.session_state.w_macro
-  tech_fund_weight = st.session_state.w_tech
-  manual_drift_shift = st.session_state.w_shift
+  chart_col, perf_col = st.columns([2.7, 1.0])
 
-  clean = load_history_panel(ticker, sector)
-  fallback_spot = float(clean["stock"].iloc[-1])
-  spot = fetch_live_spot(ticker, fallback_spot)
-  sec_spot = float(clean["sector"].iloc[-1])
+  if ohlcv_max.empty:
+    with chart_col:
+      st.warning(
+          f"Historical OHLCV market data is currently unavailable for {ticker}."
+      )
+  else:
+    df_c = ohlcv_max.copy()
+    if bar_interval == "Weekly":
+      df_c = (
+          df_c.resample("W-FRI")
+          .agg({
+              "Open": "first",
+              "High": "max",
+              "Low": "min",
+              "Close": "last",
+              "Volume": "sum",
+          })
+          .dropna()
+      )
+    elif bar_interval == "Monthly":
+      df_c = (
+          df_c.resample("ME")
+          .agg({
+              "Open": "first",
+              "High": "max",
+              "Low": "min",
+              "Close": "last",
+              "Volume": "sum",
+          })
+          .dropna()
+      )
 
-  vol_1y = float(clean["stock_ret"].std() * np.sqrt(252))
-  vol_10d = float(clean["stock_ret"].tail(10).std() * np.sqrt(252))
-  vol_ratio = vol_10d / max(vol_1y, 1e-6)
+    df_c["MA20"] = df_c["Close"].rolling(20).mean()
+    df_c["MA50"] = df_c["Close"].rolling(50).mean()
+    df_c["MA200"] = df_c["Close"].rolling(200).mean()
 
+    end_dt = df_c.index[-1]
+    tf_offsets = {
+        "1M": pd.DateOffset(months=1),
+        "3M": pd.DateOffset(months=3),
+        "6M": pd.DateOffset(months=6),
+        "1Y": pd.DateOffset(years=1),
+        "3Y": pd.DateOffset(years=3),
+        "5Y": pd.DateOffset(years=5),
+    }
+    if tf_choice in tf_offsets:
+      df_view = df_c[df_c.index >= (end_dt - tf_offsets[tf_choice])]
+    else:
+      df_view = df_c
+
+    if df_view.empty:
+      df_view = df_c.tail(60)
+
+    with chart_col:
+      main_fig = make_subplots(
+          rows=2,
+          cols=1,
+          shared_xaxes=True,
+          vertical_spacing=0.04,
+          row_heights=[0.76, 0.24],
+      )
+
+      if chart_type == "Candlestick":
+        main_fig.add_trace(
+            go.Candlestick(
+                x=df_view.index,
+                open=df_view["Open"],
+                high=df_view["High"],
+                low=df_view["Low"],
+                close=df_view["Close"],
+                increasing_line_color="#10b981",
+                decreasing_line_color="#f43f5e",
+                increasing_fillcolor="#10b981",
+                decreasing_fillcolor="#f43f5e",
+                name=ticker,
+            ),
+            row=1,
+            col=1,
+        )
+      else:
+        main_fig.add_trace(
+            go.Scatter(
+                x=df_view.index,
+                y=df_view["Close"],
+                mode="lines",
+                line=dict(color="#2dd4bf", width=2.3),
+                fill="tozeroy",
+                fillcolor="rgba(45, 212, 191, 0.08)",
+                customdata=np.stack(
+                    [
+                        df_view["Open"],
+                        df_view["High"],
+                        df_view["Low"],
+                        df_view["Volume"],
+                    ],
+                    axis=-1,
+                ),
+                hovertemplate=(
+                    "<b>%{x|%Y-%m-%d}</b><br>"
+                    "Close: ₹%{y:,.2f}<br>"
+                    "Open: ₹%{customdata[0]:,.2f} | High: ₹%{customdata[1]:,.2f}<br>"
+                    "Low: ₹%{customdata[2]:,.2f} | Vol: %{customdata[3]:,.0f}<extra></extra>"
+                ),
+                name=f"{ticker} Close",
+            ),
+            row=1,
+            col=1,
+        )
+
+      ma_styles = {
+          "20 SMA": ("MA20", "#38bdf8"),
+          "50 SMA": ("MA50", "#a78bfa"),
+          "200 SMA": ("MA200", "#f59e0b"),
+      }
+      for ma_lbl in ma_overlays:
+        col_key, col_hex = ma_styles[ma_lbl]
+        main_fig.add_trace(
+            go.Scatter(
+                x=df_view.index,
+                y=df_view[col_key],
+                mode="lines",
+                line=dict(color=col_hex, width=1.4),
+                name=ma_lbl,
+            ),
+            row=1,
+            col=1,
+        )
+
+      vol_colors = [
+          "rgba(16, 185, 129, 0.55)" if c >= o else "rgba(244, 63, 94, 0.55)"
+          for c, o in zip(df_view["Close"], df_view["Open"])
+      ]
+      main_fig.add_trace(
+          go.Bar(
+              x=df_view.index,
+              y=df_view["Volume"],
+              marker_color=vol_colors,
+              name="Volume",
+              showlegend=False,
+          ),
+          row=2,
+          col=1,
+      )
+
+      main_fig.update_layout(
+          height=470,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(11, 17, 32, 0.65)",
+          font=dict(family="Inter, sans-serif", color="#e2e8f0", size=12),
+          margin=dict(l=12, r=12, t=28, b=12),
+          xaxis_rangeslider_visible=False,
+          hovermode="x unified",
+          legend=dict(
+              orientation="h",
+              yanchor="bottom",
+              y=1.01,
+              xanchor="left",
+              x=0,
+              bgcolor="rgba(0,0,0,0)",
+          ),
+      )
+      main_fig.update_yaxes(
+          title_text="Price (₹)",
+          gridcolor="rgba(148, 163, 184, 0.10)",
+          row=1,
+          col=1,
+      )
+      main_fig.update_yaxes(
+          title_text="Volume",
+          gridcolor="rgba(148, 163, 184, 0.08)",
+          row=2,
+          col=1,
+      )
+      main_fig.update_xaxes(gridcolor="rgba(148, 163, 184, 0.08)")
+      st.plotly_chart(main_fig, use_container_width=True)
+
+    with perf_col:
+      d_close = ohlcv_max["Close"]
+
+      def _calc_ret(n_bars: int) -> str:
+        if len(d_close) > n_bars:
+          r = (
+              (spot / max(float(d_close.iloc[-1 - n_bars]), 1e-6)) - 1.0
+          ) * 100.0
+          c_hex = "#10b981" if r >= 0 else "#f43f5e"
+          return f"<span style='color:{c_hex}; font-weight:700;'>{r:+.2f}%</span>"
+        return "<span style='color:#64748b;'>Unavailable</span>"
+
+      ytd_mask = d_close[d_close.index.year == end_dt.year]
+      if not ytd_mask.empty:
+        ytd_r = ((spot / max(float(ytd_mask.iloc[0]), 1e-6)) - 1.0) * 100.0
+        ytd_hex = "#10b981" if ytd_r >= 0 else "#f43f5e"
+        ytd_str = (
+            f"<span style='color:{ytd_hex}; font-weight:700;'>{ytd_r:+.2f}%</span>"
+        )
+      else:
+        ytd_str = "<span style='color:#64748b;'>Unavailable</span>"
+
+      win_high = float(df_view["High"].max())
+      win_low = float(df_view["Low"].min())
+      avg_vol_win = float(df_view["Volume"].mean())
+      win_ret = (
+          (
+              float(df_view["Close"].iloc[-1])
+              / max(float(df_view["Close"].iloc[0]), 1e-6)
+          )
+          - 1.0
+      ) * 100.0
+      win_hex = "#10b981" if win_ret >= 0 else "#f43f5e"
+
+      st.markdown(
+          f"""
+          <div class="crw-perf-box">
+            <div style="font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.98rem; color:#f8fafc; margin-bottom:8px;">
+              Performance Summary
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">Selected ({tf_choice}) Return</span>
+              <span style="color:{win_hex}; font-weight:700;">{win_ret:+.2f}%</span>
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">1 Month Return</span>
+              {_calc_ret(21)}
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">3 Month Return</span>
+              {_calc_ret(63)}
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">6 Month Return</span>
+              {_calc_ret(126)}
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">Year-to-Date (YTD)</span>
+              {ytd_str}
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">1 Year Return</span>
+              {_calc_ret(252)}
+            </div>
+            <div class="crw-perf-row">
+              <span style="color:#94a3b8;">3 Year Return</span>
+              {_calc_ret(756)}
+            </div>
+            <div style="margin-top:10px; padding-top:8px; border-top:1px dashed rgba(148,163,184,0.2);">
+              <div class="crw-perf-row">
+                <span style="color:#94a3b8;">{tf_choice} Period High</span>
+                <span style="color:#f8fafc; font-weight:600;">₹{win_high:,.2f}</span>
+              </div>
+              <div class="crw-perf-row">
+                <span style="color:#94a3b8;">{tf_choice} Period Low</span>
+                <span style="color:#f8fafc; font-weight:600;">₹{win_low:,.2f}</span>
+              </div>
+              <div class="crw-perf-row">
+                <span style="color:#94a3b8;">Avg {bar_interval} Vol</span>
+                <span style="color:#cbd5e1; font-weight:600;">{avg_vol_win:,.0f}</span>
+              </div>
+            </div>
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+
+  # --- SECTION C: FINANCIAL STATEMENT ANALYSIS (A, B, C + ANNUAL/QUARTERLY) ---
+  st.markdown('<div id="sec-financials"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Financial Statement Analysis</div>
+      <div class="crw-sec-sub">Audited Income Statement, Balance Sheet &amp; Cash Flow Statement in ₹ Crores with period-over-period growth</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  fin_ctrl1, fin_ctrl2 = st.columns([1.4, 2.6])
+  with fin_ctrl1:
+    fin_period = st.radio(
+        "Reporting Period",
+        ["Annual", "Quarterly"],
+        horizontal=True,
+        key="dd_fin_period_radio",
+    )
+  with fin_ctrl2:
+    expand_all_rows = st.checkbox(
+        "Show Full Statement Line Items (Expand Categories)",
+        value=False,
+        key="dd_fin_expand_chk",
+    )
+
+  max_stmt_rows = 45 if expand_all_rows else 15
+  active_inc = inc_ann if fin_period == "Annual" else inc_qtr
+  active_bs = bs_ann if fin_period == "Annual" else bs_qtr
+  active_cf = cf_ann if fin_period == "Annual" else cf_qtr
+
+  tab_inc, tab_bs, tab_cf = st.tabs([
+      "A. Income Statement (P&L)",
+      "B. Balance Sheet",
+      "C. Cash Flow Statement",
+  ])
+
+  def _style_growth_col(val):
+    if pd.isna(val):
+      return "color: #64748b;"
+    return (
+        "color: #10b981; font-weight: 600;"
+        if val >= 0
+        else "color: #f43f5e; font-weight: 600;"
+    )
+
+  with tab_inc:
+    inc_tbl = _build_formatted_statement_table(
+        active_inc, max_rows=max_stmt_rows
+    )
+    if inc_tbl.empty:
+      st.info(f"{fin_period} Income Statement data is unavailable for {ticker}.")
+    else:
+      styler = inc_tbl.style.format("{:,.2f}", na_rep="—")
+      if "YoY / QoQ (%)" in inc_tbl.columns:
+        styler = styler.map(_style_growth_col, subset=["YoY / QoQ (%)"])
+      st.dataframe(styler, use_container_width=True, height=410)
+
+  with tab_bs:
+    bs_tbl = _build_formatted_statement_table(active_bs, max_rows=max_stmt_rows)
+    if bs_tbl.empty:
+      st.info(f"{fin_period} Balance Sheet data is unavailable for {ticker}.")
+    else:
+      styler = bs_tbl.style.format("{:,.2f}", na_rep="—")
+      if "YoY / QoQ (%)" in bs_tbl.columns:
+        styler = styler.map(_style_growth_col, subset=["YoY / QoQ (%)"])
+      st.dataframe(styler, use_container_width=True, height=410)
+
+  with tab_cf:
+    cf_tbl = _build_formatted_statement_table(active_cf, max_rows=max_stmt_rows)
+    if cf_tbl.empty:
+      st.info(
+          f"{fin_period} Cash Flow Statement data is unavailable for {ticker}."
+      )
+    else:
+      styler = cf_tbl.style.format("{:,.2f}", na_rep="—")
+      if "YoY / QoQ (%)" in cf_tbl.columns:
+        styler = styler.map(_style_growth_col, subset=["YoY / QoQ (%)"])
+      st.dataframe(styler, use_container_width=True, height=410)
+
+  # --- SECTION D: VALUATION ANALYSIS DASHBOARD ---
+  st.markdown('<div id="sec-valuation"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Valuation Analysis &amp; Peer Multiples</div>
+      <div class="crw-sec-sub">Clearly distinguishing reported exchange multiples, calculated metrics, and model-derived intrinsic estimates</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  bvps = info.get("bookValue")
+  graham_val = None
+  if (
+      eps_trailing is not None
+      and bvps is not None
+      and float(eps_trailing) > 0
+      and float(bvps) > 0
+  ):
+    graham_val = float(np.sqrt(22.5 * float(eps_trailing) * float(bvps)))
+
+  val_rows = [
+      {
+          "Valuation Metric": "Trailing P/E Ratio",
+          "Value": _fmt_num(pe_trailing, "x"),
+          "Classification": "Reported",
+          "Methodology / Notes": "Current Spot Price divided by Trailing 12M Diluted EPS",
+      },
+      {
+          "Valuation Metric": "Forward P/E Ratio",
+          "Value": _fmt_num(pe_forward, "x"),
+          "Classification": "Model Estimate",
+          "Methodology / Notes": "Spot Price divided by consensus forward 12M EPS estimate",
+      },
+      {
+          "Valuation Metric": "Price-to-Book (P/B)",
+          "Value": _fmt_num(pb_ratio, "x"),
+          "Classification": "Reported",
+          "Methodology / Notes": "Market Capitalization divided by latest reported Book Value of Equity",
+      },
+      {
+          "Valuation Metric": "EV / EBITDA",
+          "Value": _fmt_num(ev_ebitda, "x"),
+          "Classification": "Calculated",
+          "Methodology / Notes": "Enterprise Value divided by trailing 12M EBITDA",
+      },
+      {
+          "Valuation Metric": "Price-to-Sales (P/S)",
+          "Value": _fmt_num(price_to_sales, "x"),
+          "Classification": "Calculated",
+          "Methodology / Notes": "Market Capitalization divided by trailing 12M Total Revenue",
+      },
+      {
+          "Valuation Metric": "PEG Ratio",
+          "Value": _fmt_num(peg_ratio, "x"),
+          "Classification": "Model Estimate",
+          "Methodology / Notes": "P/E ratio divided by expected annual EPS growth rate",
+      },
+      {
+          "Valuation Metric": "Enterprise Value",
+          "Value": _fmt_inr_cr(ent_val),
+          "Classification": "Calculated",
+          "Methodology / Notes": "Market Cap + Total Debt + Minority Interest − Cash & Equivalents",
+      },
+      {
+          "Valuation Metric": "Graham Intrinsic Reference",
+          "Value": _fmt_num(graham_val, "", "₹"),
+          "Classification": "Model Estimate",
+          "Methodology / Notes": "√(22.5 × Trailing EPS × Book Value/Share); valid only when EPS > 0 & BVPS > 0",
+      },
+  ]
+
+  v_left, v_right = st.columns([1.45, 1.15])
+  with v_left:
+    st.dataframe(
+        pd.DataFrame(val_rows), hide_index=True, use_container_width=True
+    )
+
+  with v_right:
+    val_chart_fig = go.Figure()
+    if (
+        not ohlcv_max.empty
+        and eps_trailing is not None
+        and float(eps_trailing) > 0
+    ):
+      pe_hist_s = ohlcv_max["Close"].tail(504) / float(eps_trailing)
+      med_pe_2y = float(pe_hist_s.median())
+      val_chart_fig.add_trace(
+          go.Scatter(
+              x=pe_hist_s.index,
+              y=pe_hist_s.values,
+              mode="lines",
+              line=dict(color="#a78bfa", width=2.2),
+              name="Implied P/E (Price / TTM EPS)",
+          )
+      )
+      val_chart_fig.add_hline(
+          y=med_pe_2y,
+          line_dash="dash",
+          line_color="#2dd4bf",
+          annotation_text=f"2Y Median: {med_pe_2y:.1f}x",
+      )
+      val_chart_fig.update_layout(
+          title="2-Year Implied P/E Multiple Trajectory",
+          height=315,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(11, 17, 32, 0.65)",
+          font=dict(family="Inter, sans-serif", color="#e2e8f0", size=11),
+          margin=dict(l=10, r=10, t=38, b=10),
+          yaxis_title="P/E Multiple (x)",
+      )
+      val_chart_fig.update_xaxes(gridcolor="rgba(148,163,184,0.08)")
+      val_chart_fig.update_yaxes(gridcolor="rgba(148,163,184,0.10)")
+      st.plotly_chart(val_chart_fig, use_container_width=True)
+    else:
+      st.info(
+          "Historical P/E band requires positive trailing EPS and historical price series."
+      )
+
+  same_sec_peers = [
+      s
+      for s, b in DEFAULT_SECTOR_MAP.items()
+      if b == sector_bench and s != ticker
+  ][:3]
+  if same_sec_peers:
+    with st.expander(
+        f"Sector Peer Valuation Benchmark ({sector_bench} Peers)", expanded=False
+    ):
+      peer_rows = []
+      for p_sym in [ticker] + same_sec_peers:
+        p_info = (
+            info
+            if p_sym == ticker
+            else fetch_stock_deep_fundamentals(p_sym)["info"]
+        )
+        peer_rows.append({
+            "Ticker": p_sym,
+            "Company": COMPANY_DIRECTORY.get(p_sym, p_sym),
+            "Market Cap": _fmt_inr_cr(p_info.get("marketCap")),
+            "Trailing P/E": _fmt_num(p_info.get("trailingPE"), "x"),
+            "Forward P/E": _fmt_num(p_info.get("forwardPE"), "x"),
+            "P/B Ratio": _fmt_num(p_info.get("priceToBook"), "x"),
+            "EV/EBITDA": _fmt_num(p_info.get("enterpriseToEbitda"), "x"),
+            "ROE": _fmt_pct_ratio(p_info.get("returnOnEquity")),
+        })
+      st.dataframe(
+          pd.DataFrame(peer_rows), hide_index=True, use_container_width=True
+      )
+
+  # --- SECTION E: PROFITABILITY & FINANCIAL HEALTH ---
+  st.markdown('<div id="sec-profitability"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Profitability, Margins &amp; Balance Sheet Health</div>
+      <div class="crw-sec-sub">Multi-year revenue, EBITDA &amp; net profit progression alongside margin structure, leverage, and free cash flow</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  rev_s = _extract_statement_rows(inc_ann, ["Total Revenue", "Operating Revenue"])
+  ebitda_s = _extract_statement_rows(inc_ann, ["EBITDA", "Normalized EBITDA"])
+  ni_s = _extract_statement_rows(
+      inc_ann, ["Net Income", "Net Income Common Stockholders"]
+  )
+  gp_s = _extract_statement_rows(inc_ann, ["Gross Profit"])
+  op_inc_s = _extract_statement_rows(inc_ann, ["Operating Income", "EBIT"])
+  fcf_s = _extract_statement_rows(cf_ann, ["Free Cash Flow"])
+
+  def _latest_yoy(s: pd.Series | None) -> float | None:
+    if s is not None and len(s) >= 2 and abs(float(s.iloc[-2])) > 1e-6:
+      return (
+          (float(s.iloc[-1]) - float(s.iloc[-2])) / abs(float(s.iloc[-2]))
+      ) * 100.0
+    return None
+
+  rev_g = _latest_yoy(rev_s) or (
+      float(info["revenueGrowth"]) * 100.0
+      if info.get("revenueGrowth") is not None
+      else None
+  )
+  ebitda_g = _latest_yoy(ebitda_s)
+  ni_g = _latest_yoy(ni_s) or (
+      float(info["earningsGrowth"]) * 100.0
+      if info.get("earningsGrowth") is not None
+      else None
+  )
+
+  gross_m = (
+      float(info["grossMargins"]) * 100.0
+      if info.get("grossMargins") is not None
+      else None
+  )
+  op_m = (
+      float(info["operatingMargins"]) * 100.0
+      if info.get("operatingMargins") is not None
+      else None
+  )
+  net_m = (
+      float(info["profitMargins"]) * 100.0
+      if info.get("profitMargins") is not None
+      else None
+  )
+
+  dte_raw = info.get("debtToEquity")
+  dte_ratio = float(dte_raw) / 100.0 if dte_raw is not None else None
+  curr_ratio = info.get("currentRatio")
+  int_exp_latest = _get_latest_val(
+      inc_ann, ["Interest Expense", "Interest Expense Non Operating"]
+  )
+  int_cov = None
+  if (
+      ebit_latest is not None
+      and int_exp_latest is not None
+      and abs(int_exp_latest) > 1e-6
+  ):
+    int_cov = ebit_latest / abs(int_exp_latest)
+  fcf_latest = (
+      float(fcf_s.iloc[-1])
+      if (fcf_s is not None and not fcf_s.empty)
+      else info.get("freeCashflow")
+  )
+
+  p_chart1, p_chart2 = st.columns(2)
+  with p_chart1:
+    if rev_s is not None and not rev_s.empty:
+      yrs = [str(x)[:4] for x in rev_s.index]
+      fig_growth = go.Figure()
+      fig_growth.add_trace(
+          go.Bar(
+              x=yrs,
+              y=rev_s.values / 1e7,
+              name="Revenue (₹ Cr)",
+              marker_color="#38bdf8",
+          )
+      )
+      if ebitda_s is not None and not ebitda_s.empty:
+        fig_growth.add_trace(
+            go.Bar(
+                x=[str(x)[:4] for x in ebitda_s.index],
+                y=ebitda_s.values / 1e7,
+                name="EBITDA (₹ Cr)",
+                marker_color="#a78bfa",
+            )
+        )
+      if ni_s is not None and not ni_s.empty:
+        fig_growth.add_trace(
+            go.Bar(
+                x=[str(x)[:4] for x in ni_s.index],
+                y=ni_s.values / 1e7,
+                name="Net Profit (₹ Cr)",
+                marker_color="#10b981",
+            )
+        )
+      fig_growth.update_layout(
+          title="Annual Revenue, EBITDA & Net Profit (₹ Crores)",
+          barmode="group",
+          height=320,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(11, 17, 32, 0.65)",
+          font=dict(family="Inter, sans-serif", color="#e2e8f0", size=11),
+          margin=dict(l=10, r=10, t=38, b=10),
+          legend=dict(orientation="h", y=1.02, x=0),
+      )
+      fig_growth.update_yaxes(gridcolor="rgba(148,163,184,0.10)")
+      st.plotly_chart(fig_growth, use_container_width=True)
+    else:
+      st.info(
+          f"Multi-year Revenue/EBITDA breakdown is unavailable for {ticker}."
+      )
+
+  with p_chart2:
+    if (
+        rev_s is not None
+        and not rev_s.empty
+        and (gp_s is not None or op_inc_s is not None or ni_s is not None)
+    ):
+      yrs_m = [str(x)[:4] for x in rev_s.index]
+      fig_margin = go.Figure()
+      if gp_s is not None:
+        aligned_gp = (gp_s.reindex(rev_s.index) / rev_s) * 100.0
+        fig_margin.add_trace(
+            go.Scatter(
+                x=yrs_m,
+                y=aligned_gp.values,
+                mode="lines+markers",
+                line=dict(color="#2dd4bf", width=2.2),
+                name="Gross Margin (%)",
+            )
+        )
+      if op_inc_s is not None:
+        aligned_op = (op_inc_s.reindex(rev_s.index) / rev_s) * 100.0
+        fig_margin.add_trace(
+            go.Scatter(
+                x=yrs_m,
+                y=aligned_op.values,
+                mode="lines+markers",
+                line=dict(color="#a78bfa", width=2.2),
+                name="Operating Margin (%)",
+            )
+        )
+      if ni_s is not None:
+        aligned_ni = (ni_s.reindex(rev_s.index) / rev_s) * 100.0
+        fig_margin.add_trace(
+            go.Scatter(
+                x=yrs_m,
+                y=aligned_ni.values,
+                mode="lines+markers",
+                line=dict(color="#10b981", width=2.2),
+                name="Net Profit Margin (%)",
+            )
+        )
+      fig_margin.update_layout(
+          title="Profitability Margin Trends (%)",
+          height=320,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(11, 17, 32, 0.65)",
+          font=dict(family="Inter, sans-serif", color="#e2e8f0", size=11),
+          margin=dict(l=10, r=10, t=38, b=10),
+          yaxis_title="Margin (%)",
+          legend=dict(orientation="h", y=1.02, x=0),
+      )
+      fig_margin.update_yaxes(gridcolor="rgba(148,163,184,0.10)")
+      st.plotly_chart(fig_margin, use_container_width=True)
+    else:
+      st.info(
+          f"Historical margin ratio trends are unavailable for {ticker}."
+      )
+
+  p_chart3, p_table_col = st.columns([1.15, 1.35])
+  with p_chart3:
+    if fcf_s is not None and not fcf_s.empty:
+      fcf_yrs = [str(x)[:4] for x in fcf_s.index]
+      fcf_vals = fcf_s.values / 1e7
+      fcf_cols = ["#10b981" if v >= 0 else "#f43f5e" for v in fcf_vals]
+      fig_fcf = go.Figure(
+          go.Bar(
+              x=fcf_yrs,
+              y=fcf_vals,
+              marker_color=fcf_cols,
+              name="Free Cash Flow (₹ Cr)",
+          )
+      )
+      fig_fcf.update_layout(
+          title="Annual Free Cash Flow Generation (₹ Crores)",
+          height=295,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(11, 17, 32, 0.65)",
+          font=dict(family="Inter, sans-serif", color="#e2e8f0", size=11),
+          margin=dict(l=10, r=10, t=38, b=10),
+          yaxis_title="₹ Crores",
+      )
+      fig_fcf.update_yaxes(gridcolor="rgba(148,163,184,0.10)")
+      st.plotly_chart(fig_fcf, use_container_width=True)
+    else:
+      st.info(f"Historical Free Cash Flow series is unavailable for {ticker}.")
+
+  with p_table_col:
+    health_df = pd.DataFrame({
+        "Indicator": [
+            "Revenue Growth (YoY)",
+            "EBITDA Growth (YoY)",
+            "Net Profit Growth (YoY)",
+            "Gross Profit Margin",
+            "Operating Margin",
+            "Net Profit Margin",
+            "Return on Equity (ROE)",
+            "Return on Capital Employed (ROCE)",
+            "Debt-to-Equity Ratio",
+            "Interest Coverage (EBIT / Int.)",
+            "Current Ratio",
+            "Latest Free Cash Flow",
+        ],
+        "Value": [
+            _fmt_pct_ratio(rev_g, already_pct=True),
+            _fmt_pct_ratio(ebitda_g, already_pct=True),
+            _fmt_pct_ratio(ni_g, already_pct=True),
+            _fmt_pct_ratio(gross_m, already_pct=True),
+            _fmt_pct_ratio(op_m, already_pct=True),
+            _fmt_pct_ratio(net_m, already_pct=True),
+            _fmt_pct_ratio(roe_val, already_pct=False),
+            _fmt_pct_ratio(roce_val, already_pct=False),
+            _fmt_num(dte_ratio, "x"),
+            _fmt_num(int_cov, "x"),
+            _fmt_num(curr_ratio, "x"),
+            _fmt_inr_cr(fcf_latest),
+        ],
+    })
+    st.dataframe(
+        health_df, hide_index=True, use_container_width=True, height=295
+    )
+
+  # --- SECTION F: DIVIDEND ANALYSIS ---
+  st.markdown('<div id="sec-dividends"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Dividend History &amp; Shareholder Payout Analysis</div>
+      <div class="crw-sec-sub">Historical cash distributions, dividend yield, payout sustainability, and annual dividend growth</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  payout_ratio = info.get("payoutRatio")
+  if div_s.empty:
+    st.info(
+        f"No historical cash dividend records were returned for {ticker}."
+    )
+  else:
+    ann_divs = div_s.groupby(div_s.index.year).sum()
+    div_cagr = None
+    if len(ann_divs) >= 2 and float(ann_divs.iloc[0]) > 0:
+      n_yrs = max(int(ann_divs.index[-1] - ann_divs.index[0]), 1)
+      div_cagr = (
+          (float(ann_divs.iloc[-1]) / float(ann_divs.iloc[0])) ** (1.0 / n_yrs)
+          - 1.0
+      ) * 100.0
+    consistency_yrs = int((ann_divs > 0).sum())
+
+    d_left, d_right = st.columns([1.8, 1.0])
+    with d_left:
+      fig_div = go.Figure(
+          go.Bar(
+              x=[str(y) for y in ann_divs.index],
+              y=ann_divs.values,
+              marker_color="#2dd4bf",
+              name="Annual Dividend / Share (₹)",
+          )
+      )
+      fig_div.update_layout(
+          title="Annual Cash Dividends Paid per Share (₹)",
+          height=280,
+          paper_bgcolor="rgba(0,0,0,0)",
+          plot_bgcolor="rgba(11, 17, 32, 0.65)",
+          font=dict(family="Inter, sans-serif", color="#e2e8f0", size=11),
+          margin=dict(l=10, r=10, t=38, b=10),
+          yaxis_title="₹ / Share",
+      )
+      fig_div.update_yaxes(gridcolor="rgba(148,163,184,0.10)")
+      st.plotly_chart(fig_div, use_container_width=True)
+
+    with d_right:
+      div_summary_df = pd.DataFrame({
+          "Dividend Metric": [
+              "Trailing Dividend Yield",
+              "Dividend Payout Ratio",
+              "Latest Annual Dividend / Sh",
+              "Annual Dividend CAGR",
+              "Payout Consistency",
+          ],
+          "Value": [
+              _fmt_pct_ratio(div_yield, already_pct=False),
+              _fmt_pct_ratio(payout_ratio, already_pct=False),
+              f"₹{float(ann_divs.iloc[-1]):,.2f}",
+              _fmt_pct_ratio(div_cagr, already_pct=True),
+              f"{consistency_yrs} of {len(ann_divs)} Years Paid",
+          ],
+      })
+      st.dataframe(
+          div_summary_df, hide_index=True, use_container_width=True, height=280
+      )
+
+  # --- SECTION G: INTERACTIVE TECHNICAL ANALYSIS WORKSPACE ---
+  st.markdown('<div id="sec-technicals"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Interactive Technical Analysis Workspace</div>
+      <div class="crw-sec-sub">Toggleable 20/50/100/200-day SMAs, Bollinger Bands, 14D RSI, MACD (12, 26, 9), Realized Volatility &amp; Beta</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  if ohlcv_max.empty or len(ohlcv_max) < 30:
+    st.info(
+        f"Insufficient historical price bars to compute technical oscillators for {ticker}."
+    )
+  else:
+    t_ctrl1, t_ctrl2 = st.columns([2.2, 1.0])
+    with t_ctrl1:
+      active_overlays = st.multiselect(
+          "Toggle Price Overlays",
+          ["20 SMA", "50 SMA", "100 SMA", "200 SMA", "Bollinger Bands (20, 2)"],
+          default=["20 SMA", "50 SMA", "200 SMA", "Bollinger Bands (20, 2)"],
+          key="dd_tech_overlays_ms",
+      )
+    with t_ctrl2:
+      osc_panel_choice = st.radio(
+          "Lower Oscillator",
+          ["RSI (14)", "MACD (12, 26, 9)"],
+          horizontal=True,
+          key="dd_tech_osc_radio",
+      )
+
+    t_df = ohlcv_max.tail(365).copy()
+    close_s = t_df["Close"]
+    t_df["SMA20"] = close_s.rolling(20).mean()
+    t_df["SMA50"] = close_s.rolling(50).mean()
+    t_df["SMA100"] = close_s.rolling(100).mean()
+    t_df["SMA200"] = close_s.rolling(200).mean()
+    bb_std = close_s.rolling(20).std()
+    t_df["BB_UPPER"] = t_df["SMA20"] + 2.0 * bb_std
+    t_df["BB_LOWER"] = t_df["SMA20"] - 2.0 * bb_std
+
+    delta_t = close_s.diff()
+    gain_t = delta_t.clip(lower=0).rolling(14).mean()
+    loss_t = (-delta_t.clip(upper=0)).rolling(14).mean()
+    rs_t = gain_t / loss_t.replace(0, np.nan)
+    t_df["RSI14"] = 100.0 - (100.0 / (1.0 + rs_t))
+
+    ema12 = close_s.ewm(span=12, adjust=False).mean()
+    ema26 = close_s.ewm(span=26, adjust=False).mean()
+    t_df["MACD"] = ema12 - ema26
+    t_df["MACD_SIG"] = t_df["MACD"].ewm(span=9, adjust=False).mean()
+    t_df["MACD_HIST"] = t_df["MACD"] - t_df["MACD_SIG"]
+
+    log_ret_1y = np.log(ohlcv_max["Close"] / ohlcv_max["Close"].shift(1)).tail(
+        252
+    )
+    hist_vol_ann = float(log_ret_1y.std() * np.sqrt(252)) * 100.0
+    beta_val = info.get("beta") or cal.get("sector_beta")
+
+    tech_fig = make_subplots(
+        rows=2,
+        cols=1,
+        shared_xaxes=True,
+        vertical_spacing=0.05,
+        row_heights=[0.70, 0.30],
+    )
+    tech_fig.add_trace(
+        go.Scatter(
+            x=t_df.index,
+            y=t_df["Close"],
+            mode="lines",
+            line=dict(color="#f8fafc", width=2.0),
+            name="Close",
+        ),
+        row=1,
+        col=1,
+    )
+
+    if "Bollinger Bands (20, 2)" in active_overlays:
+      tech_fig.add_trace(
+          go.Scatter(
+              x=t_df.index,
+              y=t_df["BB_UPPER"],
+              mode="lines",
+              line=dict(color="rgba(56, 189, 248, 0.45)", width=1, dash="dot"),
+              name="BB Upper",
+          ),
+          row=1,
+          col=1,
+      )
+      tech_fig.add_trace(
+          go.Scatter(
+              x=t_df.index,
+              y=t_df["BB_LOWER"],
+              mode="lines",
+              line=dict(color="rgba(56, 189, 248, 0.45)", width=1, dash="dot"),
+              fill="tonexty",
+              fillcolor="rgba(56, 189, 248, 0.06)",
+              name="BB Lower",
+          ),
+          row=1,
+          col=1,
+      )
+
+    sma_map = {
+        "20 SMA": ("SMA20", "#2dd4bf"),
+        "50 SMA": ("SMA50", "#a78bfa"),
+        "100 SMA": ("SMA100", "#38bdf8"),
+        "200 SMA": ("SMA200", "#f59e0b"),
+    }
+    for s_lbl, (col_n, col_c) in sma_map.items():
+      if s_lbl in active_overlays:
+        tech_fig.add_trace(
+            go.Scatter(
+                x=t_df.index,
+                y=t_df[col_n],
+                mode="lines",
+                line=dict(color=col_c, width=1.4),
+                name=s_lbl,
+            ),
+            row=1,
+            col=1,
+        )
+
+    if osc_panel_choice == "RSI (14)":
+      tech_fig.add_trace(
+          go.Scatter(
+              x=t_df.index,
+              y=t_df["RSI14"],
+              mode="lines",
+              line=dict(color="#a78bfa", width=1.8),
+              name="RSI (14)",
+          ),
+          row=2,
+          col=1,
+      )
+      tech_fig.add_hline(
+          y=70, line_dash="dash", line_color="#f43f5e", row=2, col=1
+      )
+      tech_fig.add_hline(
+          y=30, line_dash="dash", line_color="#10b981", row=2, col=1
+      )
+      tech_fig.update_yaxes(title_text="RSI", range=[0, 100], row=2, col=1)
+    else:
+      hist_colors = [
+          "#10b981" if v >= 0 else "#f43f5e"
+          for v in t_df["MACD_HIST"].fillna(0)
+      ]
+      tech_fig.add_trace(
+          go.Bar(
+              x=t_df.index,
+              y=t_df["MACD_HIST"],
+              marker_color=hist_colors,
+              name="MACD Hist",
+          ),
+          row=2,
+          col=1,
+      )
+      tech_fig.add_trace(
+          go.Scatter(
+              x=t_df.index,
+              y=t_df["MACD"],
+              mode="lines",
+              line=dict(color="#2dd4bf", width=1.5),
+              name="MACD",
+          ),
+          row=2,
+          col=1,
+      )
+      tech_fig.add_trace(
+          go.Scatter(
+              x=t_df.index,
+              y=t_df["MACD_SIG"],
+              mode="lines",
+              line=dict(color="#f59e0b", width=1.3),
+              name="Signal",
+          ),
+          row=2,
+          col=1,
+      )
+      tech_fig.update_yaxes(title_text="MACD", row=2, col=1)
+
+    tech_fig.update_layout(
+        height=440,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(11, 17, 32, 0.65)",
+        font=dict(family="Inter, sans-serif", color="#e2e8f0", size=11),
+        margin=dict(l=12, r=12, t=24, b=12),
+        hovermode="x unified",
+        legend=dict(orientation="h", y=1.02, x=0),
+    )
+    tech_fig.update_yaxes(
+        title_text="Price (₹)", gridcolor="rgba(148,163,184,0.10)", row=1, col=1
+    )
+    tech_fig.update_xaxes(gridcolor="rgba(148,163,184,0.08)")
+    st.plotly_chart(tech_fig, use_container_width=True)
+
+    latest_rsi = float(t_df["RSI14"].iloc[-1]) if pd.notna(t_df["RSI14"].iloc[-1]) else np.nan
+    latest_macd = float(t_df["MACD"].iloc[-1]) if pd.notna(t_df["MACD"].iloc[-1]) else np.nan
+    ts_c1, ts_c2, ts_c3, ts_c4 = st.columns(4)
+    ts_c1.metric("14-Day RSI", _fmt_num(latest_rsi))
+    ts_c2.metric("MACD (12,26,9)", _fmt_num(latest_macd))
+    ts_c3.metric("1Y Historical Volatility", f"{hist_vol_ann:.2f}%")
+    ts_c4.metric("Beta (Market / Sector)", _fmt_num(beta_val))
+
+  # --- SECTION H: RISK & REGIME INTELLIGENCE SNAPSHOT ---
+  st.markdown('<div id="sec-risk"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">Risk Profile &amp; Market Regime Snapshot</div>
+      <div class="crw-sec-sub">Maximum drawdown, tail-risk VaR (95%), benchmark correlation, and calibrated stress-regime probability</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  if not clean_panel.empty:
+    ret_1y_s = clean_panel["stock_ret"].tail(252)
+    sec_ret_1y_s = clean_panel["sec_ret"].tail(252)
+    cum_px = clean_panel["stock"].tail(252)
+    rolling_peak = cum_px.cummax()
+    max_dd_pct = float(((cum_px / rolling_peak) - 1.0).min()) * 100.0
+    var_95_daily = float(np.percentile(ret_1y_s, 5)) * 100.0
+    corr_bench = float(ret_1y_s.corr(sec_ret_1y_s))
+    stress_p = float(cal.get("latest_smoothed_stress_prob", 0.20)) * 100.0
+
+    rk1, rk2, rk3, rk4 = st.columns(4)
+    rk1.metric("1Y Maximum Drawdown", f"{max_dd_pct:.2f}%")
+    rk2.metric("Daily 95% Value-at-Risk", f"{var_95_daily:.2f}%")
+    rk3.metric(f"Correlation vs {sector_bench}", f"{corr_bench:.2f}")
+    rk4.metric(
+        "Regime Stress Probability",
+        f"{stress_p:.1f}%",
+        help="Smoothed Markov-switching stress regime state probability.",
+    )
+
+  # --- SECTION I: NEWS & CORPORATE EVENTS ---
+  st.markdown('<div id="sec-news"></div>', unsafe_allow_html=True)
+  st.markdown(
+      """
+      <div class="crw-sec-heading">News, Earnings Announcements &amp; Corporate Events</div>
+      <div class="crw-sec-sub">Live financial news feed with VADER sentiment scoring and upcoming corporate calendar events</div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  avg_sent, news_list = fetch_live_news_signals(ticker)
+  n_col, ev_col = st.columns([1.85, 1.15])
+
+  with n_col:
+    if not news_list:
+      st.info(f"No live news articles were returned for {ticker}.")
+    else:
+      for art in news_list[:8]:
+        sc = art["score"]
+        badge_col = (
+            "#10b981"
+            if sc > 0.1
+            else ("#f43f5e" if sc < -0.1 else "#94a3b8")
+        )
+        tone_lbl = (
+            "BULLISH"
+            if sc > 0.1
+            else ("BEARISH" if sc < -0.1 else "NEUTRAL")
+        )
+        href = art["link"] if art["link"] else "#"
+        st.markdown(
+            f"""
+            <div class="crw-event-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; font-size:0.75rem; color:#94a3b8;">
+                <span><b>{art['source']}</b> &nbsp;•&nbsp; {art['published']}</span>
+                <span style="color:{badge_col}; font-weight:700;">{tone_lbl} ({sc:+.2f})</span>
+              </div>
+              <a class="crw-news-anchor" href="{href}" target="_blank" rel="noopener noreferrer">{art['title']}</a>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+  with ev_col:
+    st.markdown("**Corporate Calendar & Upcoming Events**")
+    if not cal_events_df.empty:
+      st.dataframe(cal_events_df, hide_index=True, use_container_width=True)
+    else:
+      st.info(
+          f"No upcoming earnings or corporate action dates reported in Yahoo Finance calendar for {ticker}."
+      )
+
+  st.markdown(
+      """
+      <div class="footer-bar">
+        EQUITAS &nbsp;|&nbsp; EQUITY INTELLIGENCE PLATFORM &nbsp;|&nbsp; Understand. Analyse. Anticipate. &nbsp;•&nbsp; Created by Drishti Poddar.
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+
+# ==============================================================================
+# REGIME INTELLIGENCE (PRESERVED ENGINE WITH EQUITAS BRANDING)
+# ==============================================================================
+def render_og_studio_page():
+  st.markdown(
+      """
+      <div class="page-header">
+        <div class="page-header-title">Regime Intelligence — Market Regime Engine</div>
+        <div class="page-header-sub">
+          Live Market Movement, 2025→2026 Prediction Audit, Macro/Commodity/News Tilts &amp; Monte Carlo Regime Simulation
+        </div>
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
+
+  ticker, sector_bench, cal = render_inline_stock_picker("og")
+  clean = load_history_panel(ticker, sector_bench)
+  spot = fetch_live_spot(ticker, float(clean["stock"].iloc[-1]))
+  macro = fetch_live_macro_signals()
+  avg_news_sent, headlines = fetch_live_news_signals(ticker)
   tech = compute_technical_state(clean, spot)
-  fund = cal.get("fundamentals", {})
-  fund_tilt = float(fund.get("fundamental_drift_tilt", 0.0))
 
-  base_norm_mu = float(cal.get("normal_mu_ann", 0.11))
-  base_norm_vol = float(cal.get("normal_vol_ann", vol_1y * 0.85))
-  base_stress_mu = float(cal.get("stress_mu_ann", -0.14))
-  base_stress_vol = float(
-      max(cal.get("stress_vol_ann", vol_1y * 1.35), vol_10d * 1.10)
+  normal_mu = float(cal.get("normal_mu_ann", 0.11))
+  normal_vol = float(
+      cal.get(
+          "normal_vol_ann",
+          max(float(clean["stock_ret"].std() * np.sqrt(252)) * 0.85, 0.12),
+      )
+  )
+  stress_mu = float(cal.get("stress_mu_ann", -0.14))
+  stress_vol = float(
+      cal.get(
+          "stress_vol_ann",
+          max(float(clean["stock_ret"].std() * np.sqrt(252)) * 1.35, 0.22),
+      )
   )
   p_stay_normal = float(cal.get("p_stay_normal", 0.95))
   p_stay_stress = float(cal.get("p_stay_stress", 0.85))
-  sector_beta = float(
-      cal.get(
-          "sector_beta",
-          np.cov(clean["stock_ret"], clean["sec_ret"])[0, 1]
-          / np.cov(clean["stock_ret"], clean["sec_ret"])[1, 1],
-      )
-  )
-
-  macro = fetch_live_macro_signals()
-  avg_news_sent, headlines = fetch_live_news_signals(ticker)
-
-  macro_betas = cal.get(
-      "macro_betas",
-      {
-          "vix_chg": -0.15,
-          "usdinr_ret": -0.10,
-          "crude_ret": -0.05,
-          "us10y_ret": -0.05,
-          "gold_ret": 0.0,
-          "copper_ret": 0.0,
-          "dxy_ret": -0.05,
-          "sp500_ret": 0.08,
-      },
-  )
-  beta_key_map = {
-      "vix": "vix_chg",
-      "usdinr": "usdinr_ret",
-      "crude": "crude_ret",
-      "us10y": "us10y_ret",
-      "gold": "gold_ret",
-      "copper": "copper_ret",
-      "dxy": "dxy_ret",
-      "sp500": "sp500_ret",
-  }
-  macro_drift_impact = macro_weight * sum(
-      macro_betas.get(b_key, 0.0) * macro[m_key]["chg_5d"] * 12.0
-      for m_key, b_key in beta_key_map.items()
-  )
-
+  base_stress_prob = float(cal.get("latest_smoothed_stress_prob", 0.20))
+  sector_beta = float(cal.get("sector_beta", 1.0))
   news_sens = float(cal.get("news_drift_sensitivity", 0.10))
-  news_drift_impact = news_weight * news_sens * avg_news_sent
-  fund_tech_impact = tech_fund_weight * (fund_tilt + tech["tech_drift_adj"])
+  fund_tilt = float(
+      cal.get("fundamentals", {}).get("fundamental_drift_tilt", 0.0)
+  )
+  macro_betas = cal.get("macro_factor_betas", {})
+
+  with st.expander(
+      "Simulation & Live Signal Controls (Click to Adjust)", expanded=False
+  ):
+    c1, c2, c3, c4 = st.columns(4)
+    with c1:
+      st.session_state.w_news = st.slider(
+          "News Sentiment Weight", 0.0, 2.0, float(st.session_state.w_news), 0.1
+      )
+      st.session_state.w_macro = st.slider(
+          "Macro / Commodity Weight",
+          0.0,
+          2.0,
+          float(st.session_state.w_macro),
+          0.1,
+      )
+    with c2:
+      st.session_state.w_tech = st.slider(
+          "Technical Tilt Weight", 0.0, 2.0, float(st.session_state.w_tech), 0.1
+      )
+      st.session_state.w_shift = st.slider(
+          "Manual Drift Shock (%)",
+          -15.0,
+          15.0,
+          float(st.session_state.w_shift),
+          0.5,
+      )
+    with c3:
+      st.session_state.forecast_days = st.selectbox(
+          "Forecast Horizon (Days)", [63, 126, 252, 504], index=2
+      )
+      st.session_state.n_paths = st.selectbox(
+          "Monte Carlo Paths", [1000, 2000, 3500], index=1
+      )
+    with c4:
+      auto_refresh = st.toggle("Live Auto-Refresh", value=False)
+      st.session_state.refresh_sec = st.slider(
+          "Refresh Cadence (sec)", 10, 60, int(st.session_state.refresh_sec), 5
+      )
+
+  macro_drift = 0.0
+  for k, beta_m in macro_betas.items():
+    if k in macro:
+      macro_drift += float(beta_m) * float(macro[k]["chg_5d"]) * 12.0
+  macro_drift = float(np.clip(macro_drift, -0.15, 0.15))
 
   total_drift_adj = float(
       np.clip(
-          macro_drift_impact
-          + news_drift_impact
-          + fund_tech_impact
-          + manual_drift_shift,
+          fund_tilt
+          + st.session_state.w_news * news_sens * avg_news_sent
+          + st.session_state.w_macro * macro_drift
+          + st.session_state.w_tech * tech["tech_drift_adj"]
+          + (st.session_state.w_shift / 100.0),
           -0.40,
           0.40,
       )
   )
-  adj_norm_mu = base_norm_mu + total_drift_adj
-  adj_stress_mu = base_stress_mu + total_drift_adj * 0.75
 
-  vix_level = macro["vix"]["level"]
-  vix_stress_boost = (
-      max((vix_level - 15.0) * 0.02, 0.0) if not np.isnan(vix_level) else 0.0
+  vix_lvl = macro["vix"]["level"]
+  vix_boost = (
+      max((vix_lvl - 15.0) * 0.02, 0.0) if not np.isnan(vix_lvl) else 0.0
   )
-  news_stress_boost = max(-avg_news_sent * 0.25 * news_weight, 0.0)
-  vol_stress_boost = max(vol_ratio - 1.0, 0.0) * 0.55
-  base_stress_prob = float(cal.get("latest_smoothed_stress_prob", 0.20))
-
   stress_prob_init = float(
       np.clip(
-          base_stress_prob
-          + vix_stress_boost
-          + news_stress_boost
-          + vol_stress_boost,
-          0.10,
-          0.90,
+          base_stress_prob + vix_boost + max(-avg_news_sent * 0.25, 0.0),
+          0.08,
+          0.92,
       )
   )
 
-  dt = 1 / 252
-  sec_mu = float(clean["sec_ret"].mean() * 252) * 0.5
-  sec_vol = float(clean["sec_ret"].std() * np.sqrt(252))
-
-  fwd_paths = simulate_regime_switching_paths(
+  horizon_days = int(st.session_state.forecast_days)
+  n_paths = int(st.session_state.n_paths)
+  paths = simulate_regime_switching_paths(
       s0=spot,
-      sec_spot=sec_spot,
-      sec_mu=sec_mu,
-      sec_vol=sec_vol,
+      sec_spot=float(clean["sector"].iloc[-1]),
+      sec_mu=float(clean["sec_ret"].mean() * 252) * 0.5,
+      sec_vol=float(clean["sec_ret"].std() * np.sqrt(252)),
       sector_beta=sector_beta,
-      normal_mu=adj_norm_mu,
-      normal_vol=base_norm_vol,
-      stress_mu=adj_stress_mu,
-      stress_vol=base_stress_vol,
+      normal_mu=normal_mu + total_drift_adj,
+      normal_vol=normal_vol,
+      stress_mu=stress_mu + total_drift_adj * 0.75,
+      stress_vol=stress_vol,
       stress_prob_init=stress_prob_init,
       p_stay_normal=p_stay_normal,
       p_stay_stress=p_stay_stress,
-      n_steps=forecast_days,
+      n_steps=horizon_days,
       n_paths=n_paths,
-      dt=dt,
-      seed=int(time.time()) % 100000,
+      seed=42,
   )
+  p10, p25, p50, p75, p90 = np.percentile(paths, [10, 25, 50, 75, 90], axis=0)
+  med_end = float(p50[-1])
+  upside_pct = ((med_end / max(spot, 1e-6)) - 1.0) * 100.0
 
-  p10, p25, p50, p75, p90 = np.percentile(fwd_paths, [10, 25, 50, 75, 90], axis=0)
-  med_next_yr = float(p50[-1])
-  next_yr_pct = ((med_next_yr - spot) / max(spot, 1e-6)) * 100.0
-
-  audit = compute_past_2025_to_2026_audit(
-      clean, cal, spot, cutoff_date="2025-12-04"
+  m1, m2, m3, m4, m5 = st.columns(5)
+  m1.metric("Live Spot Price", f"₹{spot:,.2f}")
+  m2.metric(
+      f"{horizon_days}D Median Target",
+      f"₹{med_end:,.2f}",
+      f"{upside_pct:+.2f}%",
   )
+  m3.metric("80% Confidence Band", f"₹{p10[-1]:,.0f} – ₹{p90[-1]:,.0f}")
+  m4.metric("Stress Regime Prob", f"{stress_prob_init*100:.1f}%")
+  m5.metric("Net Drift Tilt", f"{total_drift_adj*100:+.2f}%")
 
-  c1, c2, c3, c4, c5, c6 = st.columns(6)
-  c1.metric("Current Spot", f"₹{spot:,.2f}")
-  if audit is not None:
-    c2.metric(
-        "Dec 2025 Past Target",
-        f"₹{audit['past_target_med']:,.2f}",
-        f"From ₹{audit['past_spot']:,.0f}",
-    )
-    c3.metric(
-        "Past Deviation",
-        f"{audit['dev_pct']:+.1f}%",
-        f"₹{audit['dev_abs']:+,.2f} ({'In Cone' if audit['in_cone'] else 'Outside'})",
-    )
-  else:
-    c2.metric("Dec 2025 Past Target", "N/A", "")
-    c3.metric("Past Deviation", "N/A", "")
-
-  c4.metric(
-      f"Next Year ({forecast_days}d)",
-      f"₹{med_next_yr:,.2f}",
-      f"{next_yr_pct:+.1f}%",
+  st.markdown("### Market Trajectory & Historical Prediction Audit")
+  mode_choice = st.radio(
+      "Select View",
+      [
+          "Last Year vs. Present",
+          "2025 Prediction vs. 2026 Reality",
+          "Present vs. Next Year",
+      ],
+      horizontal=True,
+      key="og_mode_radio",
   )
-  c5.markdown(
-      f"""
-      <div style="line-height:1.25;">
-        <div style="font-size:0.82rem; color:#9ca3af;">Next Year 80% Range</div>
-        <div style="font-size:1.15rem; font-weight:600; margin-top:4px;">
-          ₹{p10[-1]:,.0f} – ₹{p90[-1]:,.0f}
-        </div>
-      </div>
-      """,
-      unsafe_allow_html=True,
-  )
-  c6.metric(
-      "Reactive Stress Prob",
-      f"{stress_prob_init:.1%}",
-      f"News: {avg_news_sent:+.2f}",
-  )
-
-  b1, b2, b3 = st.columns(3)
-  if b1.button(
-      "Real-Time Movement",
-      use_container_width=True,
-      type="primary"
-      if st.session_state.top_graph_mode == "Real Life Data Only"
-      else "secondary",
-  ):
-    st.session_state.top_graph_mode = "Real Life Data Only"
-  if b2.button(
-      "Last Year Prediction vs. Present",
-      use_container_width=True,
-      type="primary"
-      if st.session_state.top_graph_mode == "Last Year vs. Present"
-      else "secondary",
-  ):
-    st.session_state.top_graph_mode = "Last Year vs. Present"
-  if b3.button(
-      "Next Year Forecast",
-      use_container_width=True,
-      type="primary"
-      if st.session_state.top_graph_mode == "Next Year Forecast"
-      else "secondary",
-  ):
-    st.session_state.top_graph_mode = "Next Year Forecast"
-
-  mode = st.session_state.top_graph_mode
-  hist_tail = clean.tail(360)
-  last_hist_dt = hist_tail.index[-1]
-  fwd_dates = pd.bdate_range(start=last_hist_dt, periods=len(p50))
 
   fig = go.Figure()
-  if mode == "Real Life Data Only":
+  if mode_choice == "Last Year vs. Present":
+    hist_1y = clean["stock"].tail(252).copy()
+    hist_1y.iloc[-1] = spot
     fig.add_trace(
         go.Scatter(
-            x=hist_tail.index,
-            y=hist_tail["stock"],
+            x=hist_1y.index,
+            y=hist_1y.values,
             mode="lines",
-            line=dict(color="#38bdf8", width=2.4),
-            name="Actual Price",
+            line=dict(color="#2dd4bf", width=2.4),
+            name=f"{ticker} Actual (1Y)",
         )
     )
-    x_title = "Historical Trading Dates (Real-Time Price Action)"
-  elif mode == "Last Year vs. Present":
+    fig.update_layout(title=f"{ticker} — Trailing 1-Year Realized Price Path")
+  elif mode_choice == "2025 Prediction vs. 2026 Reality":
+    audit = compute_past_2025_to_2026_audit(clean, cal, spot)
+    actual_post = clean[clean.index >= "2025-11-01"]["stock"]
+    fig.add_trace(
+        go.Scatter(
+            x=actual_post.index,
+            y=actual_post.values,
+            mode="lines",
+            line=dict(color="#10b981", width=2.5),
+            name="Actual Realized Path",
+        )
+    )
     if audit is not None:
       fig.add_trace(
           go.Scatter(
-              x=np.concatenate([audit["dates"], audit["dates"][::-1]]),
-              y=np.concatenate([audit["p90"], audit["p10"][::-1]]),
-              fill="toself",
-              fillcolor="rgba(245, 158, 11, 0.14)",
-              line=dict(color="rgba(0,0,0,0)"),
-              hoverinfo="skip",
-              name="Dec 2025 Past 80% Cone",
+              x=audit["dates"],
+              y=audit["p90"],
+              mode="lines",
+              line=dict(width=0),
+              showlegend=False,
+          )
+      )
+      fig.add_trace(
+          go.Scatter(
+              x=audit["dates"],
+              y=audit["p10"],
+              mode="lines",
+              line=dict(width=0),
+              fill="tonexty",
+              fillcolor="rgba(167, 139, 250, 0.16)",
+              name="Dec 2025 80% Cone",
           )
       )
       fig.add_trace(
@@ -1959,41 +3331,54 @@ def render_og_regime_studio_page():
               x=audit["dates"],
               y=audit["p50"],
               mode="lines",
-              line=dict(color="#f59e0b", width=2.2, dash="dot"),
-              name=f"Dec 2025 Target (₹{audit['past_target_med']:,.2f})",
+              line=dict(color="#a78bfa", width=2.2, dash="dash"),
+              name="Dec 2025 Median Forecast",
           )
       )
+      st.markdown(
+          f"""
+          <div class="insight-card {'pos' if audit['in_cone'] else 'warn'}">
+            <b>Out-of-Sample Audit ({audit['as_of_date']} → Present):</b>
+            Prior Median Target: <b>₹{audit['past_target_med']:,.2f}</b> vs. Current Spot: <b>₹{spot:,.2f}</b>
+            (Deviation: <b>{audit['dev_pct']:+.2f}%</b> | Inside 80% Cone: <b>{'Yes' if audit['in_cone'] else 'No'}</b>)
+          </div>
+          """,
+          unsafe_allow_html=True,
+      )
+    fig.update_layout(
+        title=f"{ticker} — Dec 2025 Regime Forecast vs. Realized Trajectory"
+    )
+  else:
+    hist_tail = clean["stock"].tail(126).copy()
+    hist_tail.iloc[-1] = spot
+    fwd_dates = pd.bdate_range(start=hist_tail.index[-1], periods=len(p50))
     fig.add_trace(
         go.Scatter(
             x=hist_tail.index,
-            y=hist_tail["stock"],
+            y=hist_tail.values,
             mode="lines",
-            line=dict(color="#38bdf8", width=2.4),
-            name="Actual Price Till Present",
-        )
-    )
-    x_title = "Last Year Prediction (Dec 2025) vs. Actual Movement Till Present"
-  else:
-    fig.add_trace(
-        go.Scatter(
-            x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
-            y=np.concatenate([p90, p10[::-1]]),
-            fill="toself",
-            fillcolor="rgba(139, 92, 246, 0.16)",
-            line=dict(color="rgba(0,0,0,0)"),
-            hoverinfo="skip",
-            name="Next Year 80% Cone",
+            line=dict(color="#38bdf8", width=2.2),
+            name="Recent 6M Actual",
         )
     )
     fig.add_trace(
         go.Scatter(
-            x=np.concatenate([fwd_dates, fwd_dates[::-1]]),
-            y=np.concatenate([p75, p25[::-1]]),
-            fill="toself",
-            fillcolor="rgba(139, 92, 246, 0.28)",
-            line=dict(color="rgba(0,0,0,0)"),
-            hoverinfo="skip",
-            name="Next Year 50% Cone",
+            x=fwd_dates,
+            y=p90,
+            mode="lines",
+            line=dict(width=0),
+            showlegend=False,
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=fwd_dates,
+            y=p10,
+            mode="lines",
+            line=dict(width=0),
+            fill="tonexty",
+            fillcolor="rgba(45, 212, 191, 0.15)",
+            name="80% Forecast Cone",
         )
     )
     fig.add_trace(
@@ -2001,810 +3386,206 @@ def render_og_regime_studio_page():
             x=fwd_dates,
             y=p50,
             mode="lines",
-            line=dict(color="#a78bfa", width=2.6, dash="dash"),
-            name=f"Next Year Median (₹{med_next_yr:,.2f})",
+            line=dict(color="#2dd4bf", width=2.5),
+            name="Median Regime Forecast",
         )
     )
-    fig.add_trace(
-        go.Scatter(
-            x=hist_tail.tail(60).index,
-            y=hist_tail.tail(60)["stock"],
-            mode="lines",
-            line=dict(color="#38bdf8", width=2.2),
-            name="Recent Actual Price",
-        )
+    fig.update_layout(
+        title=f"{ticker} — {horizon_days}-Day Regime-Switching Monte Carlo Projection"
     )
-    x_title = f"Recent Price -> {forecast_days}-Day Forward Forecast"
-
-  fig.add_hline(
-      y=spot,
-      line=dict(color="#34d399", width=1.4, dash="dash"),
-      annotation_text=f"Spot: ₹{spot:,.2f}",
-      annotation_position="top left",
-      annotation_font=dict(color="#34d399", size=11),
-  )
-  fig.add_trace(
-      go.Scatter(
-          x=[last_hist_dt],
-          y=[spot],
-          mode="markers",
-          marker=dict(
-              color="#34d399", size=10, line=dict(color="#064e3b", width=2)
-          ),
-          name=f"Spot (₹{spot:,.2f})",
-      )
-  )
 
   fig.update_layout(
-      height=420,
+      height=430,
       paper_bgcolor="rgba(0,0,0,0)",
-      plot_bgcolor="rgba(17, 24, 39, 0.45)",
-      font=dict(color="#e5e7eb", size=12),
-      margin=dict(l=15, r=15, t=42, b=15),
-      xaxis=dict(
-          title=x_title,
-          showgrid=True,
-          gridcolor="rgba(148, 163, 184, 0.12)",
-          zeroline=False,
-      ),
-      yaxis=dict(
-          title="Share Price (₹)",
-          showgrid=True,
-          gridcolor="rgba(148, 163, 184, 0.12)",
-          zeroline=False,
-      ),
-      legend=dict(
-          orientation="h",
-          yanchor="bottom",
-          y=1.02,
-          xanchor="left",
-          x=0,
-          bgcolor="rgba(0,0,0,0)",
-          font=dict(size=11),
-      ),
+      plot_bgcolor="rgba(15, 23, 42, 0.55)",
+      font=dict(color="#e2e8f0"),
+      margin=dict(l=12, r=12, t=42, b=12),
       hovermode="x unified",
   )
+  fig.update_xaxes(gridcolor="rgba(148,163,184,0.08)")
+  fig.update_yaxes(title_text="Price (₹)", gridcolor="rgba(148,163,184,0.10)")
   st.plotly_chart(fig, use_container_width=True)
 
-  if mode == "Last Year vs. Present" and audit is not None:
-    abs_dev = abs(audit["dev_pct"])
-    if audit["in_cone"] and abs_dev <= 8.0:
-      verdict, card_cls = "Accurate Prediction", "pos"
-    elif audit["dev_pct"] > 8.0:
-      verdict, card_cls = "Outperformed Past Target", "pos"
-    elif audit["dev_pct"] < -8.0:
-      verdict, card_cls = "Underperformed Past Target (Miss)", "neg"
-    else:
-      verdict, card_cls = "Mildly Deviated Within Cone", "warn"
-
-    cone_status = (
-        "inside the 80% uncertainty cone"
-        if audit["in_cone"]
-        else "outside the 80% uncertainty cone"
+  st.markdown("### Live Macro, Commodity & Sentiment Signals")
+  mac_cols = st.columns(4)
+  mac_keys = ["vix", "usdinr", "crude", "sp500"]
+  for idx, mk in enumerate(mac_keys):
+    m_item = macro[mk]
+    lvl_str = (
+        f"{m_item['prefix']}{m_item['level']:,.2f}"
+        if not np.isnan(m_item["level"])
+        else "N/A"
     )
-    st.markdown(
-        f"""
-        <div class="insight-card {card_cls}">
-          <div style="font-size:1.02rem; font-weight:700; margin-bottom:6px;">
-            Dec 2025 -> Present Audit: {verdict} ({audit['dev_pct']:+.1f}% vs. ₹{audit['past_target_med']:,.2f} target)
-          </div>
-          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">
-            Actual spot (<b>₹{spot:,.2f}</b>) finished <b>{cone_status}</b> (10th–90th: ₹{audit['past_target_p10']:,.0f} – ₹{audit['past_target_p90']:,.0f}).
-            Over the window, {ticker} returned <b>{audit['realized_stock_ret']:+.1f}%</b> while its benchmark ({sector}) moved <b>{audit['realized_sec_ret']:+.1f}%</b>
-            against a pre-period normal drift of <b>{audit['norm_mu']:+.1%}</b>, sector beta of <b>{audit['beta']:.2f}</b>, and initial stress probability of <b>{audit['p_stress0']:.0%}</b>.
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-  elif mode == "Next Year Forecast":
-    outlook_label = (
-        "Positive / Bullish Projection"
-        if next_yr_pct >= 3.0
-        else (
-            "Negative / Bearish Projection"
-            if next_yr_pct <= -3.0
-            else "Neutral / Sideways Projection"
-        )
-    )
-    card_cls = (
-        "pos"
-        if next_yr_pct >= 3.0
-        else ("neg" if next_yr_pct <= -3.0 else "warn")
-    )
-    drivers_txt = (
-        f"Base normal drift is <b>{base_norm_mu:+.1%}</b> vs. stress drift <b>{base_stress_mu:+.1%}</b> "
-        f"with reactive stress probability at <b>{stress_prob_init:.1%}</b>. "
-        f"Combined signal adjustment is <b>{total_drift_adj:+.1%}</b> "
-        f"(Macro/Commodity: <b>{macro_drift_impact:+.1%}</b>, News sentiment <b>{avg_news_sent:+.2f}</b> -> <b>{news_drift_impact:+.1%}</b>, "
-        f"Fundamentals & 14D RSI/200-DMA: <b>{fund_tech_impact:+.1%}</b>, Manual override: <b>{manual_drift_shift:+.1%}</b>)."
-    )
-    st.markdown(
-        f"""
-        <div class="insight-card {card_cls}">
-          <div style="font-size:1.02rem; font-weight:700; margin-bottom:6px;">
-            Next Year Outlook ({forecast_days}d): {outlook_label} ({next_yr_pct:+.1f}% to ₹{med_next_yr:,.2f})
-          </div>
-          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">{drivers_txt}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    mac_cols[idx].metric(
+        m_item["label"], lvl_str, f"{m_item['pct_5d']:+.2f}% (5D)"
     )
 
-  st.markdown("---")
-  st.subheader(f"Weekly Movement & 24-Hour Day Inspector ({ticker})")
-
-  intra = load_weekly_intraday(ticker)
-  if not intra.empty:
-    available_days = sorted(
-        intra.index.strftime("%Y-%m-%d").unique(), reverse=True
-    )
-    zoom_options = ["Full Week (All Days)"] + available_days
-    zoom_choice = st.selectbox(
-        "Zoom Scope (Select a day for full 24h view + movement drivers)",
-        zoom_options,
-        index=0,
-    )
-
-    if zoom_choice == "Full Week (All Days)":
-      sub_df = intra.copy()
-      y_lo = float(sub_df["Close"].min()) * 0.995
-      y_hi = float(sub_df["Close"].max()) * 1.005
-      w_fig = go.Figure()
-      w_fig.add_trace(
-          go.Scatter(
-              x=sub_df.index,
-              y=sub_df["Close"],
-              mode="lines+markers",
-              line=dict(color="#34d399", width=2.2),
-              marker=dict(size=4),
-              fill="tozeroy",
-              fillcolor="rgba(52, 211, 153, 0.10)",
-              name=f"{ticker} Weekly Price",
-          )
-      )
-      w_fig.update_layout(
-          height=240,
-          paper_bgcolor="rgba(0,0,0,0)",
-          plot_bgcolor="rgba(17, 24, 39, 0.45)",
-          font=dict(color="#e5e7eb", size=11),
-          margin=dict(l=15, r=15, t=25, b=15),
-          xaxis=dict(
-              title=(
-                  "Full Week Timeline (Pick a single day above to zoom into 24"
-                  " hours)"
-              ),
-              showgrid=True,
-              gridcolor="rgba(148, 163, 184, 0.12)",
-          ),
-          yaxis=dict(
-              range=[y_lo, y_hi],
-              title="Price (₹)",
-              showgrid=True,
-              gridcolor="rgba(148, 163, 184, 0.12)",
-          ),
-          hovermode="x unified",
-      )
-      st.plotly_chart(w_fig, use_container_width=True)
-    else:
-      day_24h = build_24h_day_series(intra, zoom_choice, spot)
-      y_lo = float(day_24h["Close"].min()) * 0.996
-      y_hi = float(day_24h["Close"].max()) * 1.004
-      d_fig = go.Figure()
-      d_fig.add_trace(
-          go.Scatter(
-              x=day_24h.index,
-              y=day_24h["Close"],
-              mode="lines+markers",
-              line=dict(color="#34d399", width=2.3),
-              marker=dict(size=4),
-              fill="tozeroy",
-              fillcolor="rgba(52, 211, 153, 0.12)",
-              name=f"{ticker} 24h ({zoom_choice})",
-          )
-      )
-      d_fig.update_layout(
-          height=250,
-          paper_bgcolor="rgba(0,0,0,0)",
-          plot_bgcolor="rgba(17, 24, 39, 0.45)",
-          font=dict(color="#e5e7eb", size=11),
-          margin=dict(l=15, r=15, t=25, b=15),
-          xaxis=dict(
-              title=(
-                  f"Full 24-Hour Window on {zoom_choice} (00:00 – 23:45 IST)"
-              ),
-              tickformat="%H:%M",
-              showgrid=True,
-              gridcolor="rgba(148, 163, 184, 0.12)",
-          ),
-          yaxis=dict(
-              range=[y_lo, y_hi],
-              title="Price (₹)",
-              showgrid=True,
-              gridcolor="rgba(148, 163, 184, 0.12)",
-          ),
-          hovermode="x unified",
-      )
-      st.plotly_chart(d_fig, use_container_width=True)
-
-      summary_txt, reason_bullets = explain_day_movement(
-          day_24h, macro, avg_news_sent, headlines, sector_beta
-      )
-      st.markdown(f"**Movement Driver Analysis ({zoom_choice}):** {summary_txt}")
-      for r in reason_bullets:
-        st.markdown(f"* {r}")
-  else:
-    st.info(
-        "Intraday series is temporarily unavailable; check back during market"
-        " polling."
-    )
-
-  st.markdown("---")
-  col_left, col_mid, col_right = st.columns([1.0, 1.1, 1.5])
-
-  with col_left:
-    st.subheader("Fundamentals & Technicals")
-    ft_rows = [
-        {"Metric": "14D RSI", "Value": f"{tech['rsi_14']:.1f}"},
-        {"Metric": "vs 200-DMA", "Value": f"{tech['dma_200_gap']:+.1%}"},
-        {"Metric": "5D / 60D Volume", "Value": f"{tech['vol_surge']:.2f}x"},
-        {
-            "Metric": "ROE",
-            "Value": (
-                f"{fund['roe']:.1%}" if fund.get("roe") is not None else "N/A"
-            ),
-        },
-        {
-            "Metric": "Profit Margin",
-            "Value": (
-                f"{fund['profit_margin']:.1%}"
-                if fund.get("profit_margin") is not None
-                else "N/A"
-            ),
-        },
-        {
-            "Metric": "Trailing P/E",
-            "Value": (
-                f"{fund['trailing_pe']:.1f}x"
-                if fund.get("trailing_pe") is not None
-                else "N/A"
-            ),
-        },
-        {
-            "Metric": "Debt / Equity",
-            "Value": (
-                f"{fund['debt_to_equity']:.1f}"
-                if fund.get("debt_to_equity") is not None
-                else "N/A"
-            ),
-        },
-    ]
-    st.dataframe(pd.DataFrame(ft_rows), hide_index=True, use_container_width=True)
-
-  with col_mid:
-    st.subheader("Macro & Commodities (5D)")
-    macro_rows = []
-    for k in [
-        "vix",
-        "usdinr",
-        "crude",
-        "us10y",
-        "gold",
-        "copper",
-        "dxy",
-        "sp500",
-    ]:
-      item = macro[k]
-      lvl = (
-          f"{item['prefix']}{item['level']:,.2f}"
-          if not np.isnan(item["level"])
-          else "N/A"
-      )
-      macro_rows.append({
-          "Driver": item["label"],
-          "Level": lvl,
-          "5D Move": f"{item['pct_5d']:+.2f}%",
-      })
-    st.dataframe(
-        pd.DataFrame(macro_rows), hide_index=True, use_container_width=True
-    )
-
-  with col_right:
-    st.subheader(f"Live News & Event Feed ({ticker})")
-    news_filter = st.radio(
-        "Filter Headlines",
-        ["All", "Bullish", "Bearish"],
-        horizontal=True,
-        label_visibility="collapsed",
-    )
-    filtered_news = []
-    for h in headlines:
-      if news_filter == "Bullish" and h["score"] < 0.15:
-        continue
-      if news_filter == "Bearish" and h["score"] > -0.15:
-        continue
-      filtered_news.append(h)
-
-    if not filtered_news:
-      st.info("No headlines match this filter right now.")
-    else:
-      for item in filtered_news[:6]:
-        s = item["score"]
-        tag = (
-            "🟢 BULLISH"
-            if s >= 0.15
-            else ("🔴 BEARISH" if s <= -0.15 else "⚪ NEUTRAL")
-        )
-        title_html = (
-            f'<a href="{item["link"]}" target="_blank" style="color:#f8fafc; text-decoration:none; font-weight:600;">{item["title"]}</a>'
-            if item.get("link")
-            else f'<span style="color:#f8fafc; font-weight:600;">{item["title"]}</span>'
-        )
+  if headlines:
+    with st.expander(
+        f"Live Headlines & Sentiment Score ({avg_news_sent:+.2f})", expanded=False
+    ):
+      for h in headlines[:6]:
         st.markdown(
-            f"""
-            <div class="news-pill">
-              <div style="font-size:0.78rem; color:#94a3b8; margin-bottom:3px;">
-                <b>{tag}</b> &nbsp;•&nbsp; Score: <code>{s:+.2f}</code> &nbsp;•&nbsp; {item['source']}
-              </div>
-              <div style="font-size:0.88rem; line-height:1.35;">{title_html}</div>
-            </div>
-            """,
+            f"<div class='news-pill'><b>[{h['score']:+.2f}]</b> {h['title']} <span style='color:#94a3b8; font-size:0.8rem;'>({h['source']})</span></div>",
             unsafe_allow_html=True,
         )
 
+  st.markdown(
+      """
+      <div class="footer-bar">
+        EQUITAS &nbsp;|&nbsp; EQUITY INTELLIGENCE PLATFORM &nbsp;|&nbsp; Understand. Analyse. Anticipate. &nbsp;•&nbsp; Created by Drishti Poddar.
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
 
+  if auto_refresh:
+    time.sleep(int(st.session_state.refresh_sec))
+    st.rerun()
+
+
+# ==============================================================================
+# COMPARATIVE ANALYTICS (PRESERVED ENGINE WITH EQUITAS BRANDING)
+# ==============================================================================
 def render_comparative_analysis_page():
   st.markdown(
       """
       <div class="page-header">
-        <div class="page-header-title">Comparative Analysis — Multi-Stock Benchmarking</div>
+        <div class="page-header-title">Comparative Analytics — Equity Comparator</div>
         <div class="page-header-sub">
-          Compare 2 or more NSE stocks across Real-Time Performance, Past Predictions, and Forward Regime Forecasts
+          Side-by-side multi-stock evaluation across 1Y returns, 2025→2026 forecast accuracy, and forward regime simulations
         </div>
       </div>
       """,
       unsafe_allow_html=True,
   )
 
-  default_peers = [
-      t for t in available_tickers if t != st.session_state.active_ticker
-  ][:2]
-  s_col1, s_col2 = st.columns([2.4, 1.6])
-  with s_col1:
-    chosen = st.multiselect(
-        "Select 2 or More Equities to Compare",
-        available_tickers,
-        default=[st.session_state.active_ticker] + default_peers[:2],
+  default_basket = [
+      t
+      for t in ["DRREDDY.NS", "SUNPHARMA.NS", "TCS.NS", "HDFCBANK.NS"]
+      if t in available_tickers
+  ]
+  c1, c2, c3 = st.columns([2.4, 1.0, 1.0])
+  with c1:
+    selected_basket = st.multiselect(
+        "Select 2 or More NSE Stocks to Compare",
+        options=available_tickers,
+        default=default_basket[:3],
+        key="comp_basket_ms",
     )
-  with s_col2:
-    extra_comp = (
-        st.text_input(
-            "Add Extra NSE Tickers (comma-separated)",
-            "",
-            placeholder="e.g. INFY.NS, TCS.NS",
-        )
-        .strip()
-        .upper()
+  with c2:
+    comp_horizon = st.selectbox(
+        "Forecast Horizon", [63, 126, 252], index=2, key="comp_horizon_sel"
+    )
+  with c3:
+    st.markdown("<div style='padding-top:28px;'></div>", unsafe_allow_html=True)
+    run_btn = st.button(
+        "Run Comparative Engine",
+        type="primary",
+        use_container_width=True,
+        key="comp_run_btn",
     )
 
-  final_list = list(dict.fromkeys(chosen))
-  if extra_comp:
-    for item_t in [x.strip() for x in extra_comp.split(",") if x.strip()]:
-      if item_t not in final_list:
-        final_list.append(item_t)
+  if len(selected_basket) < 2:
+    st.warning("Select at least 2 stocks to run side-by-side comparison.")
+    return
 
-  forecast_days = st.session_state.forecast_days
-  n_paths = st.session_state.n_paths
-
-  if st.button("Run Comparison", type="primary"):
-    if len(final_list) < 2:
-      st.warning("Please select or enter at least 2 companies to compare.")
-      return
-    with st.spinner("Computing comparative Real-Time, Predictions & Forecast..."):
-      live_macro = fetch_live_macro_signals()
+  if run_btn or st.session_state.comp_result is None:
+    with st.spinner("Running multi-stock regime simulations..."):
+      macro = fetch_live_macro_signals()
       st.session_state.comp_result = run_comparative_analysis(
-          tickers=final_list,
-          trained_tickers=trained_tickers,
-          macro=live_macro,
-          horizon_days=forecast_days,
-          paths_count=min(n_paths, 1500),
+          selected_basket,
+          trained_tickers,
+          macro,
+          horizon_days=int(comp_horizon),
+          paths_count=1200,
       )
 
   res = st.session_state.comp_result
-  if res is None:
-    st.info(
-        "Choose 2 or more companies above and click **Run Comparison** to"
-        " generate the charts and tables."
-    )
-    return
+  comp_df = res["table"]
+  series_map = res["series"]
 
-  st.caption(f"Snapshot generated at {res['generated_at']}")
+  st.dataframe(comp_df, hide_index=True, use_container_width=True)
 
-  t1, t2, t3 = st.columns(3)
-  if t1.button(
-      "Real-Time Analysis",
-      use_container_width=True,
-      type="primary"
-      if st.session_state.comp_tab == "Real Time Analysis"
-      else "secondary",
-  ):
-    st.session_state.comp_tab = "Real Time Analysis"
-  if t2.button(
-      "Predictions (Past vs. Present)",
-      use_container_width=True,
-      type="primary"
-      if st.session_state.comp_tab == "Predictions"
-      else "secondary",
-  ):
-    st.session_state.comp_tab = "Predictions"
-  if t3.button(
-      "Forward Forecast",
-      use_container_width=True,
-      type="primary"
-      if st.session_state.comp_tab == "Forecast"
-      else "secondary",
-  ):
-    st.session_state.comp_tab = "Forecast"
-
-  tbl = res["table"]
-  series_store = res["series"]
-  active_tab = st.session_state.comp_tab
-  palette = ["#38bdf8", "#a78bfa", "#34d399", "#f59e0b", "#f43f5e", "#22d3ee"]
-  fill_palette = [
-      "rgba(56, 189, 248, 0.14)",
-      "rgba(167, 139, 250, 0.14)",
-      "rgba(52, 211, 153, 0.14)",
-      "rgba(245, 158, 11, 0.14)",
-      "rgba(244, 63, 94, 0.14)",
-      "rgba(34, 211, 238, 0.14)",
-  ]
-
-  scale_mode = st.radio(
-      "Chart Y-Axis Scale",
-      ["Actual Share Price (₹)", "Indexed % Growth (Start = 100)"],
-      horizontal=True,
-      key=f"scale_{active_tab}",
+  tab_hist, tab_fwd = st.tabs(
+      ["Indexed 1Y Historical Performance (Base = 100)", "Forward Regime Projection"]
   )
-  use_actual_inr = scale_mode == "Actual Share Price (₹)"
+  palette = ["#2dd4bf", "#a78bfa", "#f59e0b", "#38bdf8", "#10b981", "#f43f5e"]
 
-  if active_tab == "Real Time Analysis":
-    c_fig = go.Figure()
-    for idx, (sym, s_data) in enumerate(series_store.items()):
-      y_vals = (
-          s_data["actual_1y"] if use_actual_inr else s_data["indexed_1y"]
-      )
-      spot_y = (
-          s_data["spot"]
-          if use_actual_inr
-          else float(s_data["indexed_1y"].iloc[-1])
-      )
-      lbl_suffix = (
-          f"₹{s_data['spot']:,.2f}" if use_actual_inr else f"{spot_y:.1f}"
-      )
-      c_fig.add_trace(
+  with tab_hist:
+    fig_h = go.Figure()
+    for i, (sym, s_obj) in enumerate(series_map.items()):
+      idx_s = s_obj["indexed_1y"]
+      fig_h.add_trace(
           go.Scatter(
-              x=y_vals.index,
-              y=y_vals.values,
+              x=idx_s.index,
+              y=idx_s.values,
               mode="lines",
-              line=dict(color=palette[idx % len(palette)], width=2.4),
-              name=f"{sym} ({lbl_suffix})",
+              line=dict(color=palette[i % len(palette)], width=2.2),
+              name=sym,
           )
       )
-      c_fig.add_trace(
-          go.Scatter(
-              x=[y_vals.index[-1]],
-              y=[spot_y],
-              mode="markers",
-              marker=dict(color=palette[idx % len(palette)], size=9),
-              showlegend=False,
-          )
-      )
-
-    c_fig.update_layout(
-        height=370,
+    fig_h.update_layout(
+        title="Normalized 1-Year Total Price Return (Rebased to 100)",
+        height=400,
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=35, b=15),
-        xaxis=dict(
-            title="1-Year Historical Price Trajectory",
-            showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-        yaxis=dict(
-            title=(
-                "Actual Share Price (₹)"
-                if use_actual_inr
-                else "Indexed Performance (Start = 100)"
-            ),
-            showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="left",
-            x=0,
-            bgcolor="rgba(0,0,0,0)",
-        ),
+        plot_bgcolor="rgba(15, 23, 42, 0.55)",
+        font=dict(color="#e2e8f0"),
         hovermode="x unified",
     )
-    st.plotly_chart(c_fig, use_container_width=True)
-
-    rt_cols = [
-        "Ticker",
-        "Benchmark",
-        "Start 1Y (₹)",
-        "Spot (₹)",
-        "1Y Return (%)",
-        "1Y Ann. Vol (%)",
-        "14D RSI",
-        "News Sent",
-    ]
-    st.dataframe(tbl[rt_cols], hide_index=True, use_container_width=True)
-
-    best_1y = tbl.sort_values("1Y Return (%)", ascending=False).iloc[0]
-    lowest_vol = tbl.sort_values("1Y Ann. Vol (%)", ascending=True).iloc[0]
-    st.markdown(
-        f"""
-        <div class="insight-card pos">
-          <div style="font-size:1.0rem; font-weight:700; margin-bottom:6px;">Real-Time Relative Snapshot</div>
-          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.5;">
-            <b>1Y Leader:</b> {best_1y['Ticker']} ({best_1y['1Y Return (%)']:+.2f}%, Spot ₹{best_1y['Spot (₹)']:,.2f}) &nbsp;•&nbsp;
-            <b>Calmest Volatility:</b> {lowest_vol['Ticker']} ({lowest_vol['1Y Ann. Vol (%)']:.2f}% ann. vol).
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    fig_h.update_yaxes(
+        title_text="Indexed Level (100 = Start)",
+        gridcolor="rgba(148,163,184,0.10)",
     )
+    st.plotly_chart(fig_h, use_container_width=True)
 
-  elif active_tab == "Predictions":
-    p_fig = go.Figure()
-    for idx, (sym, s_data) in enumerate(series_store.items()):
-      aud = s_data["audit"]
-      col = palette[idx % len(palette)]
-      act_s = s_data["actual_1y"]
-      if aud is not None:
-        base_s0 = max(float(aud["past_spot"]), 1e-6)
-        act_y = act_s if use_actual_inr else (act_s / base_s0) * 100.0
-        pred_y = (
-            aud["p50"]
-            if use_actual_inr
-            else (np.array(aud["p50"]) / base_s0) * 100.0
-        )
-        p_fig.add_trace(
-            go.Scatter(
-                x=act_y.index,
-                y=act_y.values,
-                mode="lines",
-                line=dict(color=col, width=2.4),
-                name=f"{sym} Actual",
-            )
-        )
-        p_fig.add_trace(
-            go.Scatter(
-                x=aud["dates"],
-                y=pred_y,
-                mode="lines",
-                line=dict(color=col, width=2.0, dash="dot"),
-                name=f"{sym} Dec 2025 Target",
-            )
-        )
-
-    p_fig.update_layout(
-        height=370,
+  with tab_fwd:
+    fig_f = go.Figure()
+    for i, (sym, s_obj) in enumerate(series_map.items()):
+      norm_fwd = (s_obj["fwd_p50"] / max(s_obj["spot"], 1e-6)) * 100.0
+      fig_f.add_trace(
+          go.Scatter(
+              x=s_obj["fwd_dates"],
+              y=norm_fwd,
+              mode="lines",
+              line=dict(color=palette[i % len(palette)], width=2.3),
+              name=f"{sym} Median",
+          )
+      )
+    fig_f.update_layout(
+        title=f"Normalized {comp_horizon}-Day Median Regime Forecast (Spot = 100)",
+        height=400,
         paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=35, b=15),
-        xaxis=dict(
-            title="Dec 2025 Prediction Path (Dotted) vs. Actual Movement (Solid)",
-            showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-        yaxis=dict(
-            title=(
-                "Share Price (₹)"
-                if use_actual_inr
-                else "Indexed vs. Dec 2025 Start (=100)"
-            ),
-            showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="left",
-            x=0,
-            bgcolor="rgba(0,0,0,0)",
-        ),
+        plot_bgcolor="rgba(15, 23, 42, 0.55)",
+        font=dict(color="#e2e8f0"),
         hovermode="x unified",
     )
-    st.plotly_chart(p_fig, use_container_width=True)
-
-    pred_cols = [
-        "Ticker",
-        "Dec 2025 Spot (₹)",
-        "Spot (₹)",
-        "Dec 2025 Target (₹)",
-        "Past Dev (%)",
-        "In 80% Cone",
-        "Realized Sec (%)",
-        "Sector Beta",
-    ]
-    st.dataframe(tbl[pred_cols], hide_index=True, use_container_width=True)
-
-    notes = []
-    for _, r in tbl.iterrows():
-      dev_v = r["Past Dev (%)"]
-      if pd.isna(dev_v):
-        notes.append(f"<b>{r['Ticker']}</b>: Insufficient pre-cutoff history.")
-        continue
-      if dev_v > 8.0:
-        outcome = f"<b>outperformed</b> past target by {dev_v:+.1f}%"
-      elif dev_v < -8.0:
-        outcome = f"<b>underperformed</b> past target by {dev_v:+.1f}%"
-      else:
-        outcome = f"tracked closely ({dev_v:+.1f}%)"
-      notes.append(
-          f"<b>{r['Ticker']}</b> {outcome} ({r['In 80% Cone']} cone) amid {r['Realized Sec (%)']:+.1f}% benchmark move and {r['Sector Beta']:.2f} beta."
-      )
-
-    st.markdown(
-        f"""
-        <div class="insight-card warn">
-          <div style="font-size:1.0rem; font-weight:700; margin-bottom:6px;">Past Prediction vs. Present Breakdown</div>
-          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.55;">
-            {"<br>".join(notes)}
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    fig_f.update_yaxes(
+        title_text="Projected Return Index (Spot = 100)",
+        gridcolor="rgba(148,163,184,0.10)",
     )
+    st.plotly_chart(fig_f, use_container_width=True)
 
-  else:
-    f_fig = go.Figure()
-    for idx, (sym, s_data) in enumerate(series_store.items()):
-      col = palette[idx % len(palette)]
-      f_col = fill_palette[idx % len(fill_palette)]
-      spot_v = max(float(s_data["spot"]), 1e-6)
-      rec_s = s_data["actual_1y"].tail(45)
-
-      rec_y = (
-          rec_s.values if use_actual_inr else (rec_s.values / spot_v) * 100.0
-      )
-      med_y = (
-          s_data["fwd_p50"]
-          if use_actual_inr
-          else (np.array(s_data["fwd_p50"]) / spot_v) * 100.0
-      )
-      lo_y = (
-          s_data["fwd_p10"]
-          if use_actual_inr
-          else (np.array(s_data["fwd_p10"]) / spot_v) * 100.0
-      )
-      hi_y = (
-          s_data["fwd_p90"]
-          if use_actual_inr
-          else (np.array(s_data["fwd_p90"]) / spot_v) * 100.0
-      )
-      f_dates = s_data["fwd_dates"]
-
-      f_fig.add_trace(
-          go.Scatter(
-              x=np.concatenate([f_dates, f_dates[::-1]]),
-              y=np.concatenate([hi_y, lo_y[::-1]]),
-              fill="toself",
-              fillcolor=f_col,
-              line=dict(color="rgba(0,0,0,0)"),
-              hoverinfo="skip",
-              name=f"{sym} 80% Cone",
-          )
-      )
-      f_fig.add_trace(
-          go.Scatter(
-              x=rec_s.index,
-              y=rec_y,
-              mode="lines",
-              line=dict(color=col, width=2.0),
-              showlegend=False,
-          )
-      )
-      f_fig.add_trace(
-          go.Scatter(
-              x=f_dates,
-              y=med_y,
-              mode="lines",
-              line=dict(color=col, width=2.5, dash="dash"),
-              name=f"{sym} {forecast_days}d Forecast",
-          )
-      )
-
-    f_fig.update_layout(
-        height=370,
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(17, 24, 39, 0.45)",
-        font=dict(color="#e5e7eb", size=12),
-        margin=dict(l=15, r=15, t=35, b=15),
-        xaxis=dict(
-            title=(
-                f"Recent Price -> {forecast_days}-Day Forward Forecast"
-                " Comparison"
-            ),
-            showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-        yaxis=dict(
-            title=(
-                "Projected Share Price (₹)"
-                if use_actual_inr
-                else "Projected Indexed Growth (Spot = 100)"
-            ),
-            showgrid=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-        ),
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="left",
-            x=0,
-            bgcolor="rgba(0,0,0,0)",
-        ),
-        hovermode="x unified",
-    )
-    st.plotly_chart(f_fig, use_container_width=True)
-
-    f_cols = [
-        "Ticker",
-        "Spot (₹)",
-        f"{forecast_days}d Median (₹)",
-        f"{forecast_days}d Upside (%)",
-        "80% Low (₹)",
-        "80% High (₹)",
-        "Stress Prob (%)",
-        "Drift Adj (%)",
-    ]
-    st.dataframe(tbl[f_cols], hide_index=True, use_container_width=True)
-
-    f_notes = []
-    for _, r in tbl.iterrows():
-      up_v = r[f"{forecast_days}d Upside (%)"]
-      tone = (
-          "positive"
-          if up_v >= 3.0
-          else ("negative" if up_v <= -3.0 else "neutral")
-      )
-      f_notes.append(
-          f"<b>{r['Ticker']}</b> is <b>{tone}</b> ({up_v:+.1f}% to ₹{r[f'{forecast_days}d Median (₹)']:,.2f}) with <b>{r['Stress Prob (%)']:.1f}%</b> stress probability and <b>{r['Drift Adj (%)']:+.2f}%</b> net signal drift adjustment."
-      )
-
-    top_f = tbl.sort_values(f"{forecast_days}d Upside (%)", ascending=False).iloc[
-        0
-    ]
-    card_cls = "pos" if top_f[f"{forecast_days}d Upside (%)"] >= 0 else "neg"
-    st.markdown(
-        f"""
-        <div class="insight-card {card_cls}">
-          <div style="font-size:1.0rem; font-weight:700; margin-bottom:6px;">Forward Forecast Drivers ({forecast_days} Trading Days)</div>
-          <div style="font-size:0.9rem; color:#cbd5e1; line-height:1.55;">
-            {"<br>".join(f_notes)}
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+  st.markdown(
+      """
+      <div class="footer-bar">
+        EQUITAS &nbsp;|&nbsp; EQUITY INTELLIGENCE PLATFORM &nbsp;|&nbsp; Understand. Analyse. Anticipate. &nbsp;•&nbsp; Created by Drishti Poddar.
+      </div>
+      """,
+      unsafe_allow_html=True,
+  )
 
 
+# ==============================================================================
+# MAIN ROUTER
+# ==============================================================================
 render_top_navbar()
 
-if st.session_state.active_page == "Home":
+if st.session_state.active_page == "Market Overview":
   render_home_page()
-elif st.session_state.active_page == "Stock Deep-Dive (Everything)":
+elif st.session_state.active_page == "Equity Research":
   render_stock_deep_dive_page()
-elif st.session_state.active_page == "OG Regime Studio":
-  render_og_regime_studio_page()
-else:
+elif st.session_state.active_page == "Regime Intelligence":
+  render_og_studio_page()
+elif st.session_state.active_page == "Comparative Analytics":
   render_comparative_analysis_page()
