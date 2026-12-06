@@ -1333,15 +1333,16 @@ def render_inline_stock_picker(key_prefix: str) -> tuple[str, str, dict]:
   )
   with p_col1:
     chosen_dd = st.selectbox(
-        "Choose NSE Stock",
+        "Choose a stock",
         available_tickers,
+        format_func=lambda t: f"{COMPANY_DIRECTORY.get(t,t)} ({t})",
         index=curr_idx,
         key=f"{key_prefix}_dd",
     )
   with p_col2:
     custom_in = (
         st.text_input(
-            "Or Type Any NSE Ticker (e.g. SUNPHARMA.NS)",
+            "Or enter a stock symbol (optional)",
             "",
             key=f"{key_prefix}_txt",
         )
@@ -1354,7 +1355,7 @@ def render_inline_stock_picker(key_prefix: str) -> tuple[str, str, dict]:
   sec_sym = cal_obj.get("sector") or DEFAULT_SECTOR_MAP.get(resolved, "^NSEI")
   with p_col3:
     badge = (
-        "Calibrated Model" if bool(cal_obj) else "Live Dynamic Calibration"
+        "Model based on saved parameters" if bool(cal_obj) else "Default model assumptions"
     )
     st.markdown(
         f"""
@@ -1381,8 +1382,8 @@ def render_home_page():
   n_arrow = ("▲" if n_chg >= 0 else "▼") if np.isfinite(n_chg) else ""
   s_arrow = ("▲" if s_chg >= 0 else "▼") if np.isfinite(s_chg) else ""
 
-  st.markdown(f'<div class="eqhero"><div style="color:light-dark(#087f77,#2dd4bf);letter-spacing:2px;font-size:11px">EQUITY INTELLIGENCE PLATFORM</div><h1><span style="color:light-dark(#6843be,#a78bfa)">EQUI</span><span style="color:light-dark(#087f77,#2dd4bf)">TAS</span></h1><p class="eqtag">Understand. Analyse. Anticipate.</p><p>A unified analytical platform designed to explore Indian equities through financial statement analysis, market behaviour, quantitative modelling and forward looking risk assessment.</p><p>₹ Indian Equity Markets &nbsp; | &nbsp; Quantitative Research &nbsp; | &nbsp; Financial Intelligence</p><div class="eqmarket">NIFTY 50 &nbsp; {f"{x_fmt(n_val)}" if np.isfinite(n_val) else "Unavailable"} &nbsp; <span class="{n_cls}">{f"{n_arrow} {x_fmt(n_chg,"%") if not np.isfinite(n_chg) else f"{n_chg:+.2f}%"}" if np.isfinite(n_chg) else ""}</span><br>SENSEX &nbsp; {f"{x_fmt(s_val)}" if np.isfinite(s_val) else "Unavailable"} &nbsp; <span class="{s_cls}">{f"{s_arrow} {x_fmt(s_chg,"%") if not np.isfinite(s_chg) else f"{s_chg:+.2f}%"}" if np.isfinite(s_chg) else ""}</span></div><div class="eqhero-photo" aria-hidden="true"><div class="eqhero-photo-inner"><div class="eqhero-globe"></div></div></div></div>', unsafe_allow_html=True)
-  st.markdown('<div class="eqsection">EXPLORE THE ANALYTICAL SUITE</div><div style="font:italic 14px Georgia;color:light-dark(#334155,#cbd5e1);line-height:1.65;margin:8px 0 16px">Core analytical workspaces. One comprehensive approach to equity research.</div>', unsafe_allow_html=True)
+  st.markdown(f'<div class="eqhero"><div style="color:light-dark(#087f77,#2dd4bf);letter-spacing:2px;font-size:11px">EQUITY INTELLIGENCE PLATFORM</div><h1><span style="color:light-dark(#6843be,#a78bfa)">EQUI</span><span style="color:light-dark(#087f77,#2dd4bf)">TAS</span></h1><p class="eqtag">Understand. Analyse. Anticipate.</p><p>Research Indian stocks, compare companies, build portfolios and explore possible future market outcomes in one place.</p><p>₹ Indian Equity Markets &nbsp; | &nbsp; Quantitative Research &nbsp; | &nbsp; Financial Intelligence</p><div class="eqmarket">NIFTY 50 &nbsp; {f"{x_fmt(n_val)}" if np.isfinite(n_val) else "Unavailable"} &nbsp; <span class="{n_cls}">{f"{n_arrow} {x_fmt(n_chg,"%") if not np.isfinite(n_chg) else f"{n_chg:+.2f}%"}" if np.isfinite(n_chg) else ""}</span><br>SENSEX &nbsp; {f"{x_fmt(s_val)}" if np.isfinite(s_val) else "Unavailable"} &nbsp; <span class="{s_cls}">{f"{s_arrow} {x_fmt(s_chg,"%") if not np.isfinite(s_chg) else f"{s_chg:+.2f}%"}" if np.isfinite(s_chg) else ""}</span></div><div class="eqhero-photo" aria-hidden="true"><div class="eqhero-photo-inner"><div class="eqhero-globe"></div></div></div></div>', unsafe_allow_html=True)
+  st.markdown('<div class="eqsection">WHAT WOULD YOU LIKE TO DO?</div><div style="font:italic 14px Georgia;color:light-dark(#334155,#cbd5e1);line-height:1.65;margin:8px 0 16px">Choose a tool to get started.</div>', unsafe_allow_html=True)
 
   c1, c2, c3 = st.columns(3)
 
@@ -1393,28 +1394,24 @@ def render_home_page():
           <div class="eqmodule-heading" style="display:flex; align-items:center; gap:12px;">
             <div style="background:rgba(45,212,191,0.16); border:1px solid rgba(45,212,191,0.4); border-radius:10px; padding:8px 11px; font-size:1.25rem;">📈</div>
             <div>
-              <div class="mod-title">01. COMPANY INTELLIGENCE</div>
-              <div class="mod-sub-teal">Complete Equity Research Workspace</div>
+              <div class="mod-title">01. STOCKS</div>
+              <div class="mod-sub-teal">Research a company</div>
             </div>
           </div>
           <div class="mod-copy">
-            Explore an individual company's complete financial profile, from real time price movements and valuation multiples to
-            <b>dividend history, profitability</b>, financial statements, technical indicators and fundamental metrics.
+            Find out how a company is performing, what it earns and how its share price has changed.
           </div>
           <div class="eqfeatures">
-            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Real Time Price Analysis</div>
-            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Profit and Loss Statement</div>
-            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> P/E and Valuation Analysis</div>
-            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Balance Sheet Analysis</div>
-            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Dividend History and Payout</div>
-            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Technical and Fundamental Indicators</div>
+            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Share price history</div>
+            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Company value and financials</div>
+            <div><span style="color:light-dark(#087f77,#2dd4bf);">✔</span> Dividends</div>
           </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
     if st.button(
-        "Launch Equity Research  →",
+        "Research a stock →",
         key="cta_s360",
         use_container_width=True,
         type="secondary",
@@ -1429,28 +1426,24 @@ def render_home_page():
           <div class="eqmodule-heading" style="display:flex; align-items:center; gap:12px;">
             <div style="background:rgba(167,139,250,0.16); border:1px solid rgba(167,139,250,0.42); border-radius:10px; padding:8px 11px; font-size:1.25rem;">📉</div>
             <div>
-              <div class="mod-title">02. MARKET REGIME ENGINE</div>
-              <div class="mod-sub-purple">Quantitative Regime Intelligence</div>
+              <div class="mod-title">02. FORECASTS</div>
+              <div class="mod-sub-purple">Explore possible future prices</div>
             </div>
           </div>
           <div class="mod-copy">
-            The regime switching analytical engine. Explore historical market movements, evaluate previous forecasts
-            against actual outcomes and simulate future market behaviour under normal and stressed market conditions.
+            See possible future share prices and how different market conditions could affect them.
           </div>
           <div class="eqfeatures">
-            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Real Time Market Movement</div>
-            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Normal and Stress Regimes</div>
-            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Historical Prediction Audit</div>
-            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Macro and Commodity Signals</div>
-            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Next Year Monte Carlo Forecast</div>
-            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Technical Indicators and Live News</div>
+            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Historical prices</div>
+            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Check past model estimates</div>
+            <div><span style="color:light-dark(#6843be,#a78bfa);">✔</span> Possible future prices</div>
           </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
     if st.button(
-        "Launch Regime Intelligence  →",
+        "Explore forecasts →",
         key="cta_og",
         use_container_width=True,
         type="secondary",
@@ -1465,28 +1458,24 @@ def render_home_page():
           <div class="eqmodule-heading" style="display:flex; align-items:center; gap:12px;">
             <div style="background:rgba(245,158,11,0.16); border:1px solid rgba(245,158,11,0.4); border-radius:10px; padding:8px 11px; font-size:1.25rem;">⚖️</div>
             <div>
-              <div class="mod-title">03. EQUITY COMPARATOR</div>
-              <div class="mod-sub-amber">Comparative Equity Analytics</div>
+              <div class="mod-title">03. COMPARE STOCKS</div>
+              <div class="mod-sub-amber">Compare companies side by side</div>
             </div>
           </div>
           <div class="mod-copy">
-            Evaluate two or more listed companies side by side through historical performance, prediction accuracy and forward
-            looking simulations.
+            Compare share prices, company finances and possible future prices in one place.
           </div>
           <div class="eqfeatures">
-            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Multi Stock Comparison</div>
-            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Prediction Accuracy</div>
-            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Historical Performance</div>
-            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Forward Forecasts</div>
-            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Actual Share Price History</div>
-            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Comparative Analytical Insights</div>
+            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Company financial comparison</div>
+            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Future price estimates</div>
+            <div><span style="color:light-dark(#925a07,#fbbf24);">✔</span> Actual share prices</div>
           </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
     if st.button(
-        "Launch Comparative Analytics  →",
+        "Compare stocks →",
         key="cta_comp",
         use_container_width=True,
         type="secondary",
@@ -1512,7 +1501,7 @@ def render_home_page():
       f"""
       <div class="creator-box">
         <div style="font-size:0.95rem; font-weight:800; color:light-dark(#14213a,#f8fafc); letter-spacing:0.03em; margin-bottom:12px;">
-          THE THINKING BEHIND EQUITAS
+          ABOUT EQUITAS
         </div>
         <div style="display:flex; gap:24px; align-items:center; flex-wrap:wrap;">
           <div style="display:flex; gap:14px; align-items:center; min-width:270px;">
@@ -1601,7 +1590,7 @@ def _price_controls(prefix, default="5Y"):
   choices = list(PRICE_PERIODS) + ["Custom dates", "Specific day"]
   a, b = st.columns([1.7, 1])
   with a:
-    view = st.selectbox("Price timeframe", choices, index=choices.index(default), key=prefix+"_period_v2")
+    view = st.selectbox("Time period", choices, index=choices.index(default), key=prefix+"_period_v2")
   today = pd.Timestamp.now(tz="Asia/Kolkata").date()
   day = hours = None
   if view == "Specific day":
@@ -1627,7 +1616,7 @@ def _price_controls(prefix, default="5Y"):
   else:
     interval_opts = ["Daily", "Weekly", "Monthly"]
   with b:
-    interval_label = st.selectbox("Price interval", interval_opts, key=prefix+"_interval_"+view+"_"+str(interval_opts[0]))
+    interval_label = st.selectbox("Data interval", interval_opts, key=prefix+"_interval_"+view+"_"+str(interval_opts[0]))
   return view, INTERVAL_NAMES[interval_label], day, hours
 
 
@@ -1745,6 +1734,7 @@ def _full_table(data, hide_index=False, comparison=False, **kwargs):
 
 
 def render_stock_deep_dive_page():
+  x_header("Equity Research", "Choose a company to see its share price, finances, valuation and news.")
   # --- 1. TOP COMPANY SEARCH & AUTOCOMPLETE BAR ---
   search_options = []
   option_to_ticker = {}
@@ -1763,7 +1753,7 @@ def render_stock_deep_dive_page():
   sc_col1, sc_col2, sc_col3 = st.columns([2.5, 1.5, 1.0])
   with sc_col1:
     selected_disp = st.selectbox(
-        "Search Indian Listed Company (Type Name or NSE/BSE Symbol)",
+        "Search for a company",
         options=search_options,
         index=search_options.index(curr_disp)
         if curr_disp in search_options
@@ -1773,7 +1763,7 @@ def render_stock_deep_dive_page():
   with sc_col2:
     direct_ticker_input = (
         st.text_input(
-            "Direct NSE / BSE Symbol Lookup",
+            "Enter a stock symbol (optional)",
             "",
             placeholder="e.g. TATAMOTORS.NS or RELIANCE.BO",
             key="crw_direct_ticker",
@@ -1784,7 +1774,7 @@ def render_stock_deep_dive_page():
   with sc_col3:
     st.markdown("<div style='padding-top: 28px;'></div>", unsafe_allow_html=True)
     if st.button(
-        "Refresh Live Data", key="crw_refresh_btn", use_container_width=True
+        "Refresh prices and data", key="crw_refresh_btn", use_container_width=True
     ):
       st.cache_data.clear()
       st.rerun()
@@ -2037,10 +2027,10 @@ def render_stock_deep_dive_page():
           <a class="crw-nav-link" href="#sec-overview">Overview</a>
           <a class="crw-nav-link" href="#sec-chart">Price Chart</a>
           <a class="crw-nav-link" href="#sec-financials">Financials</a>
-          <a class="crw-nav-link" href="#sec-valuation">Valuation</a>
-          <a class="crw-nav-link" href="#sec-profitability">Profitability</a>
+          <a class="crw-nav-link" href="#sec-valuation">Value</a>
+          <a class="crw-nav-link" href="#sec-profitability">Profits</a>
           <a class="crw-nav-link" href="#sec-dividends">Dividends</a>
-          <a class="crw-nav-link" href="#sec-technicals">Technicals</a>
+          <a class="crw-nav-link" href="#sec-technicals">Price Indicators</a>
           <a class="crw-nav-link" href="#sec-risk">Risk</a>
           <a class="crw-nav-link" href="#sec-news">News</a>
         </div>
@@ -2055,11 +2045,11 @@ def render_stock_deep_dive_page():
   # --- SECTION A: EXPANDABLE COMPANY OVERVIEW ---
   st.markdown('<div id="sec-overview"></div>', unsafe_allow_html=True)
   with st.expander(
-      f"Company Overview & Operating Profile — {company_name}", expanded=False
+      f"About the Company — {company_name}", expanded=False
   ):
     ov_c1, ov_c2 = st.columns([2.2, 1.0])
     with ov_c1:
-      st.markdown("**Business Model & Operations**")
+      st.markdown("**What the company does**")
       st.write(long_summary)
     with ov_c2:
       hq_parts = [
@@ -2093,8 +2083,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-chart"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Interactive Stock Price &amp; Performance Workspace</div>
-      <div class="crw-sec-sub">Multi-timeframe Candlestick &amp; Line terminal with moving average overlays, volume bars, and return attribution</div>
+      <div class="crw-sec-heading">Share Price &amp; Performance</div>
+      <div class="crw-sec-sub">View historical prices, trading volume and moving averages.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -2328,8 +2318,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-financials"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Financial Statement Analysis</div>
-      <div class="crw-sec-sub">Income Statement, Balance Sheet &amp; Cash Flow Statement with period-over-period growth</div>
+      <div class="crw-sec-heading">Financial Statements</div>
+      <div class="crw-sec-sub">See company earnings, assets, debts and cash flows.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -2350,9 +2340,9 @@ def render_stock_deep_dive_page():
   active_cf = cf_ann if fin_period == "Annual" else cf_qtr
 
   tab_inc, tab_bs, tab_cf = st.tabs([
-      "A. Income Statement (P&L)",
-      "B. Balance Sheet",
-      "C. Cash Flow Statement",
+      "Income Statement",
+      "Balance Sheet",
+      "Cash Flow",
   ])
 
   def _style_growth_col(val):
@@ -2402,8 +2392,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-valuation"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Valuation Analysis &amp; Peer Multiples</div>
-      <div class="crw-sec-sub">Clearly distinguishing reported exchange multiples, calculated metrics, and model-derived intrinsic estimates</div>
+      <div class="crw-sec-heading">Company Valuation</div>
+      <div class="crw-sec-sub">See how the company is valued. Estimates and reported figures are labelled separately.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -2521,7 +2511,7 @@ def render_stock_deep_dive_page():
   ][:3]
   if same_sec_peers:
     with st.expander(
-        f"Sector Peer Valuation Benchmark ({sector_bench} Peers)", expanded=False
+        f"Valuation of similar companies ({sector_bench} Peers)", expanded=False
     ):
       peer_rows = []
       for p_sym in [ticker] + same_sec_peers:
@@ -2544,20 +2534,20 @@ def render_stock_deep_dive_page():
           pd.DataFrame(peer_rows), hide_index=True, use_container_width=True
       )
 
-  with st.expander("DCF valuation and sensitivity analysis", expanded=False):
-    if st.checkbox("Enable interactive DCF", key="equity_dcf_enabled"):
+  with st.expander("Estimate a fair value (DCF)", expanded=False):
+    if st.checkbox("Calculate estimated value", key="equity_dcf_enabled"):
       x_dcf_ui(ticker, fund_pack, "equity_dcf")
 
-  with st.expander("Ownership and corporate actions", expanded=False):
-    if st.checkbox("Load ownership and corporate actions", key="eq_ownership_enabled"):
+  with st.expander("Shareholders, dividends and stock splits", expanded=False):
+    if st.checkbox("Show ownership and corporate events", key="eq_ownership_enabled"):
       x_ownership(ticker, info)
 
   # --- SECTION E: PROFITABILITY & FINANCIAL HEALTH ---
   st.markdown('<div id="sec-profitability"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Profitability, Margins &amp; Balance Sheet Health</div>
-      <div class="crw-sec-sub">Multi-year revenue, EBITDA &amp; net profit progression alongside margin structure, leverage, and free cash flow</div>
+      <div class="crw-sec-heading">Profits &amp; Financial Health</div>
+      <div class="crw-sec-sub">Track sales, profits, debt and cash flow over time.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -2795,8 +2785,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-dividends"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Dividend History &amp; Shareholder Payout Analysis</div>
-      <div class="crw-sec-sub">Historical cash distributions, dividend yield, payout sustainability, and annual dividend growth</div>
+      <div class="crw-sec-heading">Dividends</div>
+      <div class="crw-sec-sub">See past dividends and how much profit is paid to shareholders.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -2863,8 +2853,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-technicals"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Interactive Technical Analysis Workspace</div>
-      <div class="crw-sec-sub">Toggleable 20/50/100/200-day SMAs, Bollinger Bands, 14D RSI, MACD (12, 26, 9), Realized Volatility &amp; Beta</div>
+      <div class="crw-sec-heading">Price Indicators</div>
+      <div class="crw-sec-sub">Choose indicators to understand price trends, momentum and volatility.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -3067,8 +3057,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-risk"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">Risk Profile &amp; Market Regime Snapshot</div>
-      <div class="crw-sec-sub">Maximum drawdown, tail-risk VaR (95%), benchmark correlation, and calibrated stress-regime probability</div>
+      <div class="crw-sec-heading">Investment Risk</div>
+      <div class="crw-sec-sub">Explore past losses, market exposure and the model’s estimated stress probability.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -3097,8 +3087,8 @@ def render_stock_deep_dive_page():
   st.markdown('<div id="sec-news"></div>', unsafe_allow_html=True)
   st.markdown(
       """
-      <div class="crw-sec-heading">News, Earnings Announcements &amp; Corporate Events</div>
-      <div class="crw-sec-sub">Live financial news feed with VADER sentiment scoring and upcoming corporate calendar events</div>
+      <div class="crw-sec-heading">Company News &amp; Events</div>
+      <div class="crw-sec-sub">Read headlines, see their estimated tone and upcoming company events when available.</div>
       """,
       unsafe_allow_html=True,
   )
@@ -3162,9 +3152,9 @@ def render_og_studio_page():
   st.markdown(
       """
       <div class="page-header">
-        <div class="page-header-title">Regime Intelligence — Market Regime Engine</div>
+        <div class="page-header-title">Stock Price Forecasts</div>
         <div class="page-header-sub">
-          Live Market Movement, 2025→2026 Prediction Audit, Macro/Commodity/News Tilts &amp; Monte Carlo Regime Simulation
+          Explore past prices, check historical model estimates and see possible future prices.
         </div>
       </div>
       """,
@@ -3206,15 +3196,15 @@ def render_og_studio_page():
   macro_betas = cal.get("macro_betas", cal.get("macro_factor_betas", {}))
 
   with st.expander(
-      "Simulation & Live Signal Controls (Click to Adjust)", expanded=False
+      "Advanced forecast settings", expanded=False
   ):
     c1, c2, c3, c4 = st.columns(4)
     with c1:
       st.session_state.w_news = st.slider(
-          "News Sentiment Weight", 0.0, 2.0, float(st.session_state.w_news), 0.1
+          "Influence of news", 0.0, 2.0, float(st.session_state.w_news), 0.1
       )
       st.session_state.w_macro = st.slider(
-          "Macro / Commodity Weight",
+          "Influence of economic factors",
           0.0,
           2.0,
           float(st.session_state.w_macro),
@@ -3222,10 +3212,10 @@ def render_og_studio_page():
       )
     with c2:
       st.session_state.w_tech = st.slider(
-          "Technical Tilt Weight", 0.0, 2.0, float(st.session_state.w_tech), 0.1
+          "Influence of price indicators", 0.0, 2.0, float(st.session_state.w_tech), 0.1
       )
       st.session_state.w_shift = st.slider(
-          "Manual Drift Shock (%)",
+          "Adjust assumed annual return (%)",
           -15.0,
           15.0,
           float(st.session_state.w_shift),
@@ -3233,15 +3223,15 @@ def render_og_studio_page():
       )
     with c3:
       st.session_state.forecast_days = st.selectbox(
-          "Forecast Horizon (Days)", [63, 126, 252, 504], index=2
+          "Forecast period (trading days)", [63, 126, 252, 504], index=2
       )
       st.session_state.n_paths = st.selectbox(
-          "Monte Carlo Paths", [1000, 2000, 3500], index=1
+          "Number of simulations", [1000, 2000, 3500], index=1
       )
     with c4:
-      auto_refresh = st.toggle("Live Auto-Refresh", value=False)
+      auto_refresh = st.toggle("Auto refresh", value=False)
       st.session_state.refresh_sec = st.slider(
-          "Refresh Cadence (sec)", 10, 60, int(st.session_state.refresh_sec), 5
+          "Refresh interval (seconds)", 10, 60, int(st.session_state.refresh_sec), 5
       )
 
   macro_drift = 0.0
@@ -3299,25 +3289,26 @@ def render_og_studio_page():
   upside_pct = ((med_end / max(spot, 1e-6)) - 1.0) * 100.0
 
   m1, m2, m3, m4, m5 = st.columns(5)
-  m1.metric("Live Spot Price", f"₹{spot:,.2f}")
+  m1.metric("Latest price", f"₹{spot:,.2f}")
   m2.metric(
-      f"{horizon_days}D Median Target",
+      f"{horizon_days} day median estimate",
       f"₹{med_end:,.2f}",
       f"{upside_pct:+.2f}%",
   )
-  m3.metric("80% Simulation Band", f"₹{p10[-1]:,.0f} – ₹{p90[-1]:,.0f}")
-  m4.metric("Stress Regime Prob", f"{stress_prob_init*100:.1f}%")
-  m5.metric("Net Drift Tilt", f"{total_drift_adj*100:+.2f}%")
+  m3.metric("80% model range", f"₹{p10[-1]:,.0f} – ₹{p90[-1]:,.0f}")
+  m4.metric("Estimated stress probability", f"{stress_prob_init*100:.1f}%")
+  m5.metric("Return adjustment", f"{total_drift_adj*100:+.2f}%")
 
-  st.markdown("### Market Trajectory & Historical Prediction Audit")
+  st.markdown("### Price history and forecasts")
   mode_choice = st.radio(
-      "Select View",
+      "Choose a view",
       [
           "Historical Share Prices",
           "2025 Prediction vs. 2026 Reality",
           "Present vs. Next Year",
       ],
       horizontal=True,
+      format_func=lambda v: {"Historical Share Prices":"Past prices", "2025 Prediction vs. 2026 Reality":"Check past estimates", "Present vs. Next Year":"Future prices"}.get(v,v),
       key="og_mode_radio",
   )
 
@@ -3427,7 +3418,7 @@ def render_og_studio_page():
             name="Median Regime Forecast",
         )
     )
-    st.markdown(f"#### {ticker} | {horizon_days} Trading Day Regime Forecast")
+    st.markdown(f"#### {ticker} | {horizon_days} Trading Day Price Forecast")
 
   fig.update_layout(
       height=430,
@@ -3441,7 +3432,7 @@ def render_og_studio_page():
     _time_chart(fig, revision=str((ticker, mode_choice, horizon_days)))
   st.plotly_chart(fig, use_container_width=True, theme="streamlit", config=PLOT_CONFIG)
 
-  st.markdown("### Live Macro, Commodity & Sentiment Signals")
+  st.markdown("### Economy and market news")
   mac_cols = st.columns(4)
   mac_keys = ["vix", "usdinr", "crude", "sp500"]
   for idx, mk in enumerate(mac_keys):
@@ -3457,7 +3448,7 @@ def render_og_studio_page():
 
   if headlines:
     with st.expander(
-        f"Live Headlines & Sentiment Score ({avg_news_sent:+.2f})", expanded=False
+        f"News and estimated tone ({avg_news_sent:+.2f})", expanded=False
     ):
       for h in headlines[:6]:
         st.markdown(
@@ -3483,39 +3474,35 @@ def render_og_studio_page():
 # COMPARATIVE ANALYTICS (PRESERVED ENGINE WITH EQUITAS BRANDING)
 # ==============================================================================
 def render_comparative_analysis_page():
-  st.markdown("""<div class="page-header eq-comparison-header"><div class="page-header-title">Comparative Analytics | Equity Comparator</div><div class="page-header-sub">Compare actual quoted share prices, historical model audits and forward regime simulations.</div></div>""", unsafe_allow_html=True)
+  st.markdown("""<div class="page-header eq-comparison-header"><div class="page-header-title">Compare Stocks</div><div class="page-header-sub">Compare share prices, company finances and possible future prices.</div></div>""", unsafe_allow_html=True)
   default_basket = [t for t in ["DRREDDY.NS", "SUNPHARMA.NS", "TCS.NS", "HDFCBANK.NS"] if t in available_tickers]
   c1,c2,c3 = st.columns([2.4,1.0,1.0])
   with c1:
-    selected_basket = st.multiselect("Select 2 or more NSE stocks to compare", available_tickers, default=default_basket[:3], key="comp_basket_ms")
+    selected_basket = st.multiselect("Choose at least two stocks", available_tickers, default=default_basket[:3], format_func=lambda t: f"{COMPANY_DIRECTORY.get(t,t)} ({t})", key="comp_basket_ms")
   with c2:
-    comp_horizon = st.selectbox("Forecast Horizon (trading days)", [63,126,252], index=2, key="comp_horizon_sel")
+    comp_horizon = st.selectbox("Forecast period (trading days)", [63,126,252], index=2, key="comp_horizon_sel")
   with c3:
     st.markdown("<div style='height:26px'></div>",unsafe_allow_html=True)
-    run_btn = st.button("Run Comparative Engine", type="primary", use_container_width=True,key="comp_run_btn")
+    run_btn = st.button("Calculate forecasts", type="primary", use_container_width=True,key="comp_run_btn")
   if len(selected_basket)<2:
     st.warning("Select at least 2 stocks to compare.")
     return
   if run_btn:
     st.cache_data.clear()
   signature = (tuple(selected_basket),int(comp_horizon))
-  if run_btn or st.session_state.comp_result is None or st.session_state.get("comp_result_signature") != signature:
-    with st.spinner("Running multi-stock regime simulations..."):
+  if run_btn:
+    with st.spinner("Calculating stock comparisons..."):
       st.session_state.comp_result = run_comparative_analysis(selected_basket,trained_tickers,fetch_live_macro_signals(),horizon_days=int(comp_horizon),paths_count=1200)
       st.session_state.comp_result_signature = signature
-  res = st.session_state.comp_result
+  res = st.session_state.comp_result if st.session_state.get("comp_result_signature") == signature else None
+  if res is None:
+    res = {"table": pd.DataFrame(), "series": {}, "missing": []}
   comp_df = res["table"].copy()
   series_map = res["series"]
   if res.get("missing"):
     st.warning("Model metrics unavailable due to missing stock or benchmark history: "+", ".join(res["missing"]))
-  st.markdown("### Comparative metrics")
-  st.caption("Every metric is visible. Stocks appear in columns, with additional groups below for larger baskets. Price return uses quoted closing prices; volatility and audit statistics use the existing adjusted historical model series. Forecasts are estimates.")
-  if not comp_df.empty:
-    _full_table(comp_df, hide_index=True, comparison=True)
-    st.download_button("Download complete comparison CSV", data=comp_df.to_csv(index=False).encode("utf-8-sig"), file_name="equitas_comparison.csv", mime="text/csv", key="comp_csv")
-  else:
-    st.info("No comparison model metrics are available. The quoted price chart can still be used below.")
-  tab_hist,tab_audit,tab_fwd = st.tabs(["Actual Share Prices (₹)","Historical Model Reconstruction","Forward Regime Projection (₹)"])
+  st.caption("Share prices load when you select stocks. Calculate forecasts to see model estimates, or compare company finances below.")
+  tab_hist,tab_audit,tab_fwd = st.tabs(["Share Prices (₹)","Past Model Estimates","Future Price Estimates (₹)"])
   palette = ["#0d9488", "#9270e7", "#c78212", "#168bbd", "#15976d", "#d83c59"]
   with tab_hist:
     settings = _price_controls("comp_price")
@@ -3536,7 +3523,7 @@ def render_comparative_analysis_page():
     if missing:
       st.warning("No quoted data for this selection: "+", ".join(missing))
     if fig_h.data:
-      st.markdown("#### Actual quoted share prices (₹)")
+      st.markdown("#### Actual share prices (₹)")
       fig_h.update_layout(height=510,paper_bgcolor="rgba(0,0,0,0)")
       fig_h.update_yaxes(title_text="Share price (₹)",tickprefix="₹",tickformat=",.2f")
       _time_chart(fig_h,settings,revision=str((tuple(selected_basket),settings)))
@@ -3545,11 +3532,12 @@ def render_comparative_analysis_page():
     else:
       st.info("No prices are available for this period. Select another trading date or interval.")
   with tab_audit:
+    if not series_map: st.info("Click Calculate forecasts to calculate past model estimates.")
     st.caption("Historical reconstruction using the current calibration snapshot. It is not proof that these forecasts were issued at the historical origin. Adjusted model prices are not the same as quoted share prices.")
     cols = [c for c in ["Ticker", "Dec 2025 Spot (₹)", "Dec 2025 Target (₹)", "Spot (₹)", "Past Dev (%)", "In 80% Cone"] if c in comp_df.columns]
     if cols and not comp_df.empty:
       _full_table(comp_df[cols], hide_index=True, comparison=True)
-    for symbol, obj in (series_map.items() if st.checkbox("Show individual historical reconstruction charts",key="comp_audit_charts") else []):
+    for symbol, obj in (series_map.items() if st.checkbox("Show past model charts",key="comp_audit_charts") else []):
       audit=obj.get("audit")
       if not audit:continue
       f=go.Figure()
@@ -3568,13 +3556,20 @@ def render_comparative_analysis_page():
     for i,(sym,obj) in enumerate(series_map.items()):
       fig_f.add_trace(go.Scatter(x=obj["fwd_dates"],y=obj["fwd_p50"],mode="lines",line=dict(color=palette[i%len(palette)],width=2.3),name=f"{sym} Median",hovertemplate="₹%{y:,.2f}<extra>%{fullData.name}</extra>"))
     if fig_f.data:
-      st.markdown(f"#### {comp_horizon} trading day median regime forecast (₹)")
+      st.markdown(f"#### {comp_horizon} trading day median price estimate (₹)")
       fig_f.update_layout(height=480,paper_bgcolor="rgba(0,0,0,0)")
       _time_chart(fig_f, revision=str((tuple(selected_basket),comp_horizon,"forecast")))
       fig_f.update_yaxes(title_text="Projected share price (₹)",tickprefix="₹")
       st.plotly_chart(fig_f,use_container_width=True,theme="streamlit",config=PLOT_CONFIG)
     else:
-      st.info("Forecast data is unavailable.")
+      st.info("Click Calculate forecasts to calculate future price estimates, or check whether data is available.")
+  with st.expander("Detailed comparison and CSV", expanded=False):
+    st.caption("Every metric is visible. Stocks appear in columns, with additional groups below for larger baskets. Price return uses quoted closing prices; volatility and audit statistics use the existing adjusted historical model series. Forecasts are estimates.")
+    if not comp_df.empty:
+      _full_table(comp_df, hide_index=True, comparison=True)
+      st.download_button("Download complete comparison CSV", data=comp_df.to_csv(index=False).encode("utf-8-sig"), file_name="equitas_comparison.csv", mime="text/csv", key="comp_csv")
+    else:
+      st.info("Click Calculate forecasts to calculate detailed model metrics for the selected stocks.")
   render_extended_comparison()
   st.markdown('<div class="footer-bar">EQUITAS &nbsp;|&nbsp; EQUITY INTELLIGENCE PLATFORM &nbsp;|&nbsp; Understand. Analyse. Anticipate. &nbsp;•&nbsp; Created by Drishti Poddar.</div>',unsafe_allow_html=True)
 
@@ -3585,6 +3580,25 @@ def render_comparative_analysis_page():
 from io import BytesIO
 from urllib.request import Request, urlopen
 
+PAGE_LABELS = {
+    "Market Overview": "Home",
+    "Equity Research": "Stocks",
+    "Regime Intelligence": "Forecasts",
+    "Comparative Analytics": "Compare",
+    "Portfolio Lab": "Portfolio",
+    "Equity Screener": "Find Stocks",
+    "Watchlist": "Watchlist",
+    "Research Reports": "Reports",
+    "Macro Intelligence": "Economy & Markets",
+    "Strategy Lab": "Test Strategies",
+    "EQUITAS AI": "Research Assistant",
+    "Risk Intelligence": "Risk Analysis",
+}
+TOOL_GROUPS = [
+    ("Find and follow stocks", ["Equity Screener", "Watchlist"]),
+    ("Investment tools", ["Risk Intelligence", "Strategy Lab"]),
+    ("Research and information", ["Macro Intelligence", "Research Reports", "EQUITAS AI"]),
+]
 EXTRA_PAGES = ["Portfolio Lab", "Equity Screener", "Watchlist", "Research Reports", "Macro Intelligence", "Strategy Lab", "EQUITAS AI", "Risk Intelligence"]
 MODULES = [
     ("Portfolio Lab", "Construct portfolios, explore allocations and the efficient frontier.", "#0d9488"),
@@ -3599,7 +3613,7 @@ MODULES = [
 
 
 def x_header(title, description):
-    st.markdown(f'<div class="page-header"><div class="page-header-title">{escape(title)}</div><div class="page-header-sub" style="margin-top:12px">{escape(description)}</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="page-header"><div class="page-header-title">{escape(PAGE_LABELS.get(title, title))}</div><div class="page-header-sub" style="margin-top:12px">{escape(description)}</div></div>', unsafe_allow_html=True)
 
 
 def x_go(page):
@@ -3706,13 +3720,14 @@ def x_optimize(r, rf, count=3500):
 
 def x_basket(key):
     defaults=[t for t in ["DRREDDY.NS","SUNPHARMA.NS","TCS.NS","HDFCBANK.NS"] if t in available_tickers][:3]
-    return st.multiselect("Select equities",available_tickers,default=defaults,key=key,max_selections=12)
+    return st.multiselect("Choose stocks",available_tickers,default=defaults,key=key,max_selections=12,format_func=lambda t: f"{COMPANY_DIRECTORY.get(t,t)} ({t})")
 
 
 def x_weights(symbols,key):
+    st.caption("Enter relative weights for each stock. They are scaled automatically to add up to 100%.")
     vals=[]; cols=st.columns(min(4,len(symbols)))
     for i,s in enumerate(symbols):
-        with cols[i%len(cols)]: vals.append(st.number_input(s+" allocation points",0.0,100000.0,100.0/len(symbols),key=key+s))
+        with cols[i%len(cols)]: vals.append(st.number_input(s+" relative weight",0.0,100000.0,100.0/len(symbols),key=key+s))
     if sum(vals)<=0: st.warning("Enter at least one positive allocation."); return None
     return np.asarray(vals)/sum(vals)
 
@@ -3722,40 +3737,43 @@ def x_saved_state():
 
 
 def render_portfolio_lab():
-    x_header("Portfolio Lab","Portfolio construction, allocation, optimisation and correlated scenario modelling.")
-    if x_saved_state():
-        choice=st.selectbox("Restore saved portfolio",list(x_saved_state()),key="pf_restore_choice")
-        if st.button("Apply saved allocation",key="pf_restore"):
-            item=x_saved_state()[choice]; st.session_state["portfolio_basket"]=item["tickers"]; st.session_state["pf_cap"]=float(item["capital"])
-            for t,w in zip(item["tickers"],item["weights"]): st.session_state["pf_w_"+t]=float(w)*100
+    x_header("Portfolio Lab","Choose stocks, set your investment amount and see how the portfolio might perform.")
+    with st.expander("Load a saved portfolio", expanded=False):
+        if x_saved_state():
+            choice=st.selectbox("Choose a saved portfolio",list(x_saved_state()),key="pf_restore_choice")
+            if st.button("Load portfolio",key="pf_restore"):
+                item=x_saved_state()[choice]; st.session_state["portfolio_basket"]=item["tickers"]; st.session_state["pf_cap"]=float(item["capital"])
+                for t,w in zip(item["tickers"],item["weights"]): st.session_state["pf_w_"+t]=float(w)*100
     symbols=x_basket("portfolio_basket")
     if not symbols: return
-    capital=st.number_input("Initial capital (₹)",1000.,1e10,100000.,step=1000.,key="pf_cap")
-    a,b,c=st.columns(3)
-    with a: period=st.selectbox("Historical window",["1y","3y","5y","max"],index=2,key="pf_period")
-    with b: rf=st.number_input("Annual risk free rate (%)",0.,30.,6.,key="pf_rf")/100
-    with c: cost=st.number_input("Rebalance cost (basis points)",0.,500.,10.,key="pf_cost")/10000
+    capital=st.number_input("Investment amount (₹)",1000.,1e10,100000.,step=1000.,key="pf_cap")
+    period=st.selectbox("Time period",["1y","3y","5y","max"],index=2,key="pf_period",format_func=lambda v:{"1y":"1 year","3y":"3 years","5y":"5 years","max":"All available history"}[v])
+    with st.expander("Advanced portfolio settings", expanded=False):
+        b,c=st.columns(2)
+        with b: rf=st.number_input("Risk free rate (%)",0.,30.,6.,key="pf_rf",help="Used when calculating the Sharpe ratio.")/100
+        with c: cost=st.number_input("Trading cost (basis points)",0.,500.,10.,key="pf_cost",help="100 basis points equals 1%.")/10000
     weight=x_weights(symbols,"pf_w_")
     if weight is None: return
-    name=st.text_input("Save portfolio name",value="My portfolio",key="pf_save_name")
-    if st.button("Save portfolio in this session",key="pf_save") and name.strip():
-        x_saved_state()[name.strip()]={"tickers":symbols,"weights":weight.tolist(),"capital":capital}; st.success("Saved in this session.")
-    st.download_button("Export saved portfolios",json.dumps(x_saved_state(),indent=2),"equitas_portfolios.json","application/json",key="pf_export")
-    uploaded=st.file_uploader("Import saved portfolios",type="json",key="pf_import")
-    if uploaded and st.button("Import portfolio file",key="pf_import_btn"):
-        try:
-            incoming=json.loads(uploaded.getvalue()); valid={}
-            for k,v in incoming.items():
-                ts=v["tickers"]; ws=np.asarray(v["weights"],float); cap=float(v["capital"])
-                if isinstance(ts,list) and len(ts)==len(ws) and 0<len(ts)<=12 and len(set(ts))==len(ts) and all(t in available_tickers for t in ts) and np.isfinite(ws).all() and (ws>=0).all() and ws.sum()>0 and np.isfinite(cap) and 1000<=cap<=1e10:
-                    valid[str(k)]={"tickers":ts,"weights":(ws/ws.sum()).tolist(),"capital":cap}
-            x_saved_state().update(valid); st.success(f"Imported {len(valid)} portfolios.")
-        except Exception: st.error("Invalid portfolio file.")
-    if x_saved_state():
-        selected=st.selectbox("Saved portfolios",list(x_saved_state()),key="pf_saved_choice")
-        st.json(x_saved_state()[selected],expanded=False)
-        st.caption("Saved portfolios are session based. Export the JSON to retain them between visits.")
-    if not st.button("Run portfolio analysis",type="primary",key="pf_run") and st.session_state.get("pf_signature")!= (tuple(symbols),period,tuple(weight),capital,rf,cost): return
+    with st.expander("Save or import portfolios", expanded=False):
+        name=st.text_input("Save portfolio name",value="My portfolio",key="pf_save_name")
+        if st.button("Save for this session",key="pf_save") and name.strip():
+            x_saved_state()[name.strip()]={"tickers":symbols,"weights":weight.tolist(),"capital":capital}; st.success("Saved in this session.")
+        st.download_button("Export saved portfolios",json.dumps(x_saved_state(),indent=2),"equitas_portfolios.json","application/json",key="pf_export")
+        uploaded=st.file_uploader("Import saved portfolios",type="json",key="pf_import")
+        if uploaded and st.button("Import portfolio file",key="pf_import_btn"):
+            try:
+                incoming=json.loads(uploaded.getvalue()); valid={}
+                for k,v in incoming.items():
+                    ts=v["tickers"]; ws=np.asarray(v["weights"],float); cap=float(v["capital"])
+                    if isinstance(ts,list) and len(ts)==len(ws) and 0<len(ts)<=12 and len(set(ts))==len(ts) and all(t in available_tickers for t in ts) and np.isfinite(ws).all() and (ws>=0).all() and ws.sum()>0 and np.isfinite(cap) and 1000<=cap<=1e10:
+                        valid[str(k)]={"tickers":ts,"weights":(ws/ws.sum()).tolist(),"capital":cap}
+                x_saved_state().update(valid); st.success(f"Imported {len(valid)} portfolios.")
+            except Exception: st.error("Invalid portfolio file.")
+        if x_saved_state():
+            selected=st.selectbox("Saved portfolios",list(x_saved_state()),key="pf_saved_choice")
+            st.json(x_saved_state()[selected],expanded=False)
+            st.caption("Saved portfolios are session based. Export the JSON to retain them between visits.")
+    if not st.button("Analyse portfolio",type="primary",key="pf_run") and st.session_state.get("pf_signature")!= (tuple(symbols),period,tuple(weight),capital,rf,cost): return
     st.session_state.pf_signature=(tuple(symbols),period,tuple(weight),capital,rf,cost)
     p=x_prices(symbols,period)
     r=p.pct_change().dropna()
@@ -3771,22 +3789,23 @@ def render_portfolio_lab():
     with a:
         fig=go.Figure(go.Pie(labels=symbols,values=weight,hole=.55)); x_chart(fig,"Allocation")
     with b: x_line((capital*(1+net).cumprod()).to_frame(),"Historical portfolio value","₹")
-    w,re,vol,sh=x_optimize(r,rf)
-    i_min=int(np.argmin(vol)); i_sh=int(np.argmax(sh))
-    fig=go.Figure(go.Scatter(x=vol*100,y=re*100,mode="markers",marker=dict(size=4,color=np.where(np.isfinite(sh),sh,0),colorscale="Viridis",showscale=True,colorbar=dict(title="Sharpe")),name="Sampled allocations"))
-    ordered=np.argsort(vol); front=[]; best=-np.inf
-    for j in ordered:
-        if re[j]>best+1e-10: front.append(j); best=re[j]
-    if front: fig.add_trace(go.Scatter(x=vol[front]*100,y=re[front]*100,mode="lines",name="Sampled efficient boundary"))
-    for i,label in [(i_min,"Sampled minimum volatility"),(i_sh,"Sampled maximum Sharpe")]: fig.add_trace(go.Scatter(x=[vol[i]*100],y=[re[i]*100],mode="markers",marker=dict(size=12),name=label))
-    fig.update_xaxes(title="Annualised volatility (%)"); fig.update_yaxes(title="Annualised arithmetic return (%)"); x_chart(fig,"Feasible portfolio set and sampled efficient boundary")
-    _full_table(pd.DataFrame({"Ticker":symbols,"Current (%)":weight*100,"Min volatility sample (%)":w[i_min]*100,"Max Sharpe sample (%)":w[i_sh]*100}),hide_index=True)
-    x_chart(go.Figure(go.Heatmap(z=r.corr().values,x=symbols,y=symbols,zmin=-1,zmax=1,colorscale="RdBu")),"Return correlation")
-    n_days=252; rng=np.random.default_rng(42); shocks=rng.multivariate_normal(r.mean(),r.cov(),size=(1500,n_days)); path=capital*np.cumprod(np.maximum(1+shocks@weight,0),axis=1); q=np.percentile(path,[10,50,90],axis=0)
-    fig=go.Figure();
-    for arr,label in zip(q,["10th percentile","Median","90th percentile"]): fig.add_trace(go.Scatter(x=np.arange(1,n_days+1),y=arr,name=label))
-    fig.update_yaxes(title="Simulated portfolio value (₹)"); x_chart(fig,"Correlated Monte Carlo scenarios")
-    st.caption("Gaussian daily return scenarios estimated from the sample, no guarantee. Allocation samples are approximate, not a proof of optimality.")
+    with st.expander("Advanced analysis: allocation, correlation and future scenarios", expanded=False):
+        w,re,vol,sh=x_optimize(r,rf)
+        i_min=int(np.argmin(vol)); i_sh=int(np.argmax(sh))
+        fig=go.Figure(go.Scatter(x=vol*100,y=re*100,mode="markers",marker=dict(size=4,color=np.where(np.isfinite(sh),sh,0),colorscale="Viridis",showscale=True,colorbar=dict(title="Sharpe")),name="Sampled allocations"))
+        ordered=np.argsort(vol); front=[]; best=-np.inf
+        for j in ordered:
+            if re[j]>best+1e-10: front.append(j); best=re[j]
+        if front: fig.add_trace(go.Scatter(x=vol[front]*100,y=re[front]*100,mode="lines",name="Sampled efficient boundary"))
+        for i,label in [(i_min,"Sampled minimum volatility"),(i_sh,"Sampled maximum Sharpe")]: fig.add_trace(go.Scatter(x=[vol[i]*100],y=[re[i]*100],mode="markers",marker=dict(size=12),name=label))
+        fig.update_xaxes(title="Annualised volatility (%)"); fig.update_yaxes(title="Annualised arithmetic return (%)"); x_chart(fig,"Possible portfolios: risk versus return")
+        _full_table(pd.DataFrame({"Ticker":symbols,"Current (%)":weight*100,"Min volatility sample (%)":w[i_min]*100,"Max Sharpe sample (%)":w[i_sh]*100}),hide_index=True)
+        x_chart(go.Figure(go.Heatmap(z=r.corr().values,x=symbols,y=symbols,zmin=-1,zmax=1,colorscale="RdBu")),"Return correlation")
+        n_days=252; rng=np.random.default_rng(42); shocks=rng.multivariate_normal(r.mean(),r.cov(),size=(1500,n_days)); path=capital*np.cumprod(np.maximum(1+shocks@weight,0),axis=1); q=np.percentile(path,[10,50,90],axis=0)
+        fig=go.Figure();
+        for arr,label in zip(q,["10th percentile","Median","90th percentile"]): fig.add_trace(go.Scatter(x=np.arange(1,n_days+1),y=arr,name=label))
+        fig.update_yaxes(title="Simulated portfolio value (₹)"); x_chart(fig,"Possible future portfolio values (simulations)")
+        st.caption("Gaussian daily return scenarios estimated from the sample, no guarantee. Allocation samples are approximate, not a proof of optimality.")
     x_download(pd.DataFrame({"Portfolio return":net,"Portfolio value":capital*(1+net).cumprod()}),"portfolio_history","pf_csv")
 
 
@@ -3808,20 +3827,21 @@ def x_universe(symbols):
 
 
 def render_equity_screener():
-    x_header("Equity Screener","Filter the selected research universe by valuation, quality, growth, leverage and technical conditions.")
-    scope=st.multiselect("Screening universe",available_tickers,default=available_tickers[:min(12,len(available_tickers))],key="screen_univ")
+    x_header("Equity Screener","Find stocks by company size, price, profit, growth and debt.")
+    scope=st.multiselect("Stocks to search",available_tickers,default=available_tickers[:min(12,len(available_tickers))],key="screen_univ")
     st.caption(f"{len(available_tickers)} supported directory symbols. Scanning large universes may hit Yahoo Finance limits; missing metrics are not filled with zeros.")
-    if st.button("Scan selected universe",type="primary",key="screen_run") and scope:
+    if st.button("Find matching stocks",type="primary",key="screen_run") and scope:
         with st.spinner("Retrieving available price and fundamental observations"):
             st.session_state.screen_data=x_universe(tuple(scope)); st.session_state.screen_scope=tuple(scope)
     df=st.session_state.get("screen_data",pd.DataFrame())
     if df.empty: return
     if tuple(scope)!=st.session_state.get("screen_scope"): st.warning("Showing last scan. Run again to refresh the selected universe.")
-    a,b,c=st.columns(3)
-    with a: sectors=st.multiselect("Sector",sorted(df.Sector.unique()),key="screen_sec"); pe=st.number_input("Maximum positive P/E (0 disables)",0.,10000.,0.,key="screen_pe"); pb=st.number_input("Maximum positive P/B (0 disables)",0.,10000.,0.,key="screen_pb")
-    with b: roe=st.number_input("Minimum ROE (%)",-1000.,1000.,-100.,key="screen_roe"); growth=st.number_input("Minimum revenue growth (%)",-1000.,1000.,-100.,key="screen_growth"); cap=st.number_input("Minimum market cap (₹ Cr)",0.,1e9,0.,key="screen_cap")
-    with c: debt=st.number_input("Maximum debt/equity (%) (0 disables)",0.,1e6,0.,key="screen_debt"); low,high=st.slider("RSI range",0,100,(0,100),key="screen_rsi"); order=st.selectbox("Sort by",["Market cap (₹ Cr)","P/E","ROE (%)","1Y price return (%)","Revenue growth (%)"],key="screen_sort")
-    preset=st.selectbox("Custom strategy preset",["Custom","Value","Quality growth","Oversold"],key="screen_preset")
+    preset=st.selectbox("Ready made filters",["Custom","Value","Quality growth","Oversold"],key="screen_preset",format_func=lambda v:{"Custom":"All stocks / custom filters","Value":"Lower valuation","Quality growth":"Profitable and growing","Oversold":"Weak recent price momentum (RSI)"}[v])
+    with st.expander("Custom filters and sorting", expanded=False):
+        a,b,c=st.columns(3)
+        with a: sectors=st.multiselect("Sector",sorted(df.Sector.unique()),key="screen_sec"); pe=st.number_input("Maximum P/E (0 = no limit)",0.,10000.,0.,key="screen_pe"); pb=st.number_input("Maximum P/B (0 = no limit)",0.,10000.,0.,key="screen_pb")
+        with b: roe=st.number_input("Minimum return on equity (ROE, %)",-1000.,1000.,-100.,key="screen_roe"); growth=st.number_input("Minimum revenue growth (%)",-1000.,1000.,-100.,key="screen_growth"); cap=st.number_input("Minimum market cap (₹ Cr)",0.,1e9,0.,key="screen_cap")
+        with c: debt=st.number_input("Maximum debt to equity (%, 0 = no limit)",0.,1e6,0.,key="screen_debt"); low,high=st.slider("RSI range",0,100,(0,100),key="screen_rsi"); order=st.selectbox("Sort by",["Market cap (₹ Cr)","P/E","ROE (%)","1Y price return (%)","Revenue growth (%)"],key="screen_sort")
     out=df.copy()
     if sectors: out=out[out.Sector.isin(sectors)]
     for col,bound,op,enabled in [("P/E",pe,"upper",pe>0),("P/B",pb,"upper",pb>0),("ROE (%)",roe,"lower",roe>-100),("Revenue growth (%)",growth,"lower",growth>-100),("Market cap (₹ Cr)",cap,"lower",cap>0),("Debt/equity (%)",debt,"upper",debt>0)]:
@@ -3831,15 +3851,15 @@ def render_equity_screener():
     if preset=="Quality growth": out=out[(out["ROE (%)"]>=15)&(out["Revenue growth (%)"]>=10)]
     if preset=="Oversold": out=out[out.RSI<30]
     out=out.sort_values(order,ascending=order=="P/E",na_position="last")
-    st.metric("Matching equities",len(out)); _full_table(out,hide_index=True); x_download(out,"equitas_screen","screen_csv")
+    st.metric("Matching stocks",len(out)); _full_table(out,hide_index=True); x_download(out,"equitas_screen","screen_csv")
     if len(out):
-        s=st.selectbox("Open company research",out.Ticker.tolist(),key="screen_open_select")
-        if st.button("Open Equity Research",key="screen_open"):
+        s=st.selectbox("Choose a company to research",out.Ticker.tolist(),key="screen_open_select")
+        if st.button("Research this stock",key="screen_open"):
             st.session_state.active_ticker=s; st.session_state.pop("crw_company_search_dd",None); st.session_state.pop("crw_direct_ticker",None); x_go("Equity Research"); st.rerun()
 
 
 def render_watchlist():
-    x_header("Watchlist","A personal research list with price threshold checks, valuation alerts and corporate news.")
+    x_header("Watchlist","Keep track of your favourite stocks, price alerts and company news.")
     imported=st.file_uploader("Import watchlist JSON",type="json",key="watch_import")
     if imported and st.button("Apply imported watchlist",key="watch_import_apply"):
         try:
@@ -3854,7 +3874,7 @@ def render_watchlist():
     st.session_state.eq_watchlist=symbols
     alerts=st.session_state.setdefault("eq_watch_alerts",{})
     if symbols:
-        s=st.selectbox("Configure alert for",symbols,key="watch_alert_sym")
+        s=st.selectbox("Choose stock for alert",symbols,key="watch_alert_sym")
         a,b=st.columns(2)
         with a: target=st.number_input("Price at or above (₹); 0 disables",0.,1e8,float(alerts.get(s,{}).get("price",0)),key="watch_price_"+s)
         with b: pe=st.number_input("P/E at or below; 0 disables",0.,10000.,float(alerts.get(s,{}).get("pe",0)),key="watch_pe_"+s)
@@ -3868,7 +3888,7 @@ def render_watchlist():
                 rule=alerts.get(r.Ticker,{})
                 if rule.get("price",0)>0 and r["Price (₹)"]>=rule["price"]: st.info(f"{r.Ticker}: price threshold reached.")
                 if rule.get("pe",0)>0 and 0<r["P/E"]<=rule["pe"]: st.info(f"{r.Ticker}: valuation threshold reached.")
-        if st.button("Retrieve selected company news and events",key="watch_news"):
+        if st.button("Show company news and events",key="watch_news"):
             score,news=fetch_live_news_signals(s); st.caption(f"Headline sentiment: {score:+.2f} (lexicon score, not a forecast)")
             x_news(news); _full_table(fetch_stock_deep_fundamentals(s)["calendar"],hide_index=True)
     st.download_button("Export watchlist and alerts",json.dumps({"tickers":symbols,"alerts":alerts},indent=2),"equitas_watchlist.json","application/json",key="watch_export")
@@ -3900,26 +3920,27 @@ def x_dcf_ui(s,bundle,key):
     st.caption("FCFF approximation from reported EBIT, assumed 25% tax, depreciation, capital expenditure and signed working-capital cash impact. Edit assumptions explicitly. FCFF must be positive; no default is invented when missing.")
     if info.get("financialCurrency") not in (None,"INR") or info.get("currency") not in (None,"INR"): st.warning("Currency mismatch: this INR DCF is not available."); return np.nan
     a,b,c=st.columns(3)
-    with a: base=st.number_input("Base annual FCFF (₹ Cr)",value=float(baseline/1e7) if np.isfinite(baseline) else 0.,key=key+"_fcff"); nd=st.number_input("Net debt (₹ Cr)",value=float(debt/1e7) if np.isfinite(debt) else 0.,key=key+"_debt")
-    with b: growth=st.number_input("Annual FCFF growth (%)",-90.,100.,8.,key=key+"_g")/100; wacc=st.number_input("WACC (%)",.1,100.,11.,key=key+"_w")/100
-    with c: term=st.number_input("Terminal growth (%)",-10.,25.,4.,key=key+"_t")/100; sh=st.number_input("Shares outstanding (crore)",min_value=0.,value=float(shares/1e7) if np.isfinite(shares) else 0.,key=key+"_sh")
+    with a: base=st.number_input("Annual free cash flow to the firm (₹ Cr)",value=float(baseline/1e7) if np.isfinite(baseline) else 0.,key=key+"_fcff"); nd=st.number_input("Net debt (₹ Cr)",value=float(debt/1e7) if np.isfinite(debt) else 0.,key=key+"_debt")
+    with b: growth=st.number_input("Expected annual cash flow growth (%)",-90.,100.,8.,key=key+"_g")/100; wacc=st.number_input("Discount rate (WACC, %)",.1,100.,11.,key=key+"_w")/100
+    with c: term=st.number_input("Long term growth (%)",-10.,25.,4.,key=key+"_t")/100; sh=st.number_input("Shares outstanding (crore)",min_value=0.,value=float(shares/1e7) if np.isfinite(shares) else 0.,key=key+"_sh")
     if not np.isfinite(debt) and not st.checkbox("I confirm the net debt assumption above",key=key+"_debt_confirm"): return np.nan
     value,flows=x_dcf(base*1e7,growth,wacc,term,nd*1e7,sh*1e7)
     if not np.isfinite(value): st.warning("Enter positive FCFF and shares, with WACC above terminal growth."); return np.nan
-    st.metric("Illustrative DCF equity value per share",x_fmt(value,prefix="₹")); _full_table(flows,hide_index=True)
+    st.metric("Estimated value per share (DCF)",x_fmt(value,prefix="₹")); _full_table(flows,hide_index=True)
     ws=np.arange(-2,3)*.01+wacc; gs=np.arange(-2,3)*.005+term; grid=[[x_dcf(base*1e7,growth,w,g,nd*1e7,sh*1e7)[0] for g in gs] for w in ws]
     _full_table(pd.DataFrame(grid,index=[f"WACC {w:.1%}" for w in ws],columns=[f"g {g:.1%}" for g in gs])); st.caption("Sensitivity estimates are not target prices. Negative equity value may indicate debt exceeds estimated enterprise value.")
     return value
 
 
 def render_strategy_lab():
-    x_header("Strategy Lab","Historical testing of rule based strategies, with next session execution and transaction costs.")
+    x_header("Strategy Lab","See how investing rules would have performed using past prices and trading costs.")
     s=x_ticker("strat"); a,b,c=st.columns(3)
-    with a: method=st.selectbox("Trading rule",["Moving average crossover","RSI mean reversion","Momentum","Buy and hold"],key="strat_method")
-    with b: period=st.selectbox("Historical window",["1y","3y","5y","max"],index=2,key="strat_period")
+    with a: method=st.selectbox("Choose a strategy",["Moving average crossover","RSI mean reversion","Momentum","Buy and hold"],key="strat_method",format_func=lambda v:{"Moving average crossover":"Moving average trend","RSI mean reversion":"Buy on weak momentum (RSI)","Momentum":"Follow recent price trends","Buy and hold":"Buy and hold"}[v])
+    with b: period=st.selectbox("Time period",["1y","3y","5y","max"],index=2,key="strat_period")
     with c: cost=st.number_input("One way cost (basis points)",0.,500.,15.,key="strat_cost")/10000
-    fast=st.slider("Fast lookback",5,60,20,key="strat_fast"); slow=st.slider("Slow lookback",61,250,100,key="strat_slow")
-    if not st.button("Run strategy backtest",type="primary",key="strat_run") and st.session_state.get("strat_sig")!=(s,method,period,cost,fast,slow): return
+    with st.expander("Advanced strategy settings", expanded=False):
+        fast=st.slider("Short period (days)",5,60,20,key="strat_fast"); slow=st.slider("Long period (days)",61,250,100,key="strat_slow")
+    if not st.button("Test strategy",type="primary",key="strat_run") and st.session_state.get("strat_sig")!=(s,method,period,cost,fast,slow): return
     st.session_state.strat_sig=(s,method,period,cost,fast,slow)
     h=x_history(s,period)
     if len(h)<slow+20: st.warning("Insufficient historical observations."); return
@@ -3934,15 +3955,15 @@ def render_strategy_lab():
     # then earn the return for the next close-to-close holding period.
     signal=signal.iloc[slow:]; held=signal.shift(2).fillna(0); traded=held.diff().abs().fillna(held); strat=((1+held*ret.reindex(held.index).fillna(0))*(1-traded*cost)-1); bench=ret.reindex(held.index).fillna(0); bench.iloc[0]=0; bench.iloc[0]-=cost
     df=pd.DataFrame({"Strategy":strat,"Buy and hold":bench}); x_line((1+df).cumprod()*100,"Growth of ₹100 hypothetical investment","Investment value (₹)")
-    _full_table(pd.DataFrame({k:x_stats(v) for k,v in df.items()})); st.metric("Position changes",int((traded>0).sum()))
+    _full_table(pd.DataFrame({k:x_stats(v) for k,v in df.items()})); st.metric("Number of trades or position changes",int((traded>0).sum()))
     wealth=(1+df).cumprod(); x_line((wealth/wealth.cummax().clip(lower=1)-1)*100,"Drawdown","%")
-    split=int(len(df)*.7); st.markdown("#### Chronological evaluation")
+    split=int(len(df)*.7); st.markdown("#### Results in earlier and later periods")
     _full_table(pd.DataFrame({"First 70%":x_stats(strat.iloc[:split]),"Final 30%":x_stats(strat.iloc[split:])})); st.caption("No parameter optimisation against the evaluation window is performed. This is a retrospective test, not a guarantee; dividends use adjusted prices, taxes and market impact are excluded.")
     x_download(df.assign(position=held),"strategy_backtest","strat_csv")
 
 
 def render_risk_intelligence():
-    x_header("Risk Intelligence","Historical loss quantiles, conditional tail loss, systematic exposure and portfolio stress tests.")
+    x_header("Risk Intelligence","Estimate possible investment losses and see how a market fall could affect your portfolio.")
     symbols=x_basket("risk_symbols")
     if not symbols: return
     weights=x_weights(symbols,"risk_w_")
@@ -3950,7 +3971,7 @@ def render_risk_intelligence():
     a,b,c=st.columns(3)
     with a: cap=st.number_input("Portfolio value (₹)",1000.,1e10,100000.,key="risk_cap")
     with b: conf=st.selectbox("Confidence",[.90,.95,.99],index=1,format_func=lambda x:f"{x:.0%}",key="risk_conf")
-    with c: shock=st.slider("Hypothetical benchmark shock (%)",-50,30,-15,key="risk_shock")/100
+    with c: shock=st.slider("Assumed market rise or fall (%)",-50,30,-15,key="risk_shock")/100
     sig=(tuple(symbols),tuple(weights),cap,conf,shock)
     if not st.button("Calculate risk",type="primary",key="risk_run") and st.session_state.get("risk_sig")!=sig:return
     st.session_state.risk_sig=sig
@@ -3958,7 +3979,7 @@ def render_risk_intelligence():
     if len(r)<60: st.warning("At least 60 common daily returns required.");return
     portfolio=r@weights; var,cvar=x_risk(portfolio,conf,cap); stats=x_stats(portfolio)
     cols=st.columns(4)
-    for col,label,value in zip(cols,["1 day historical VaR","1 day expected shortfall","Annual volatility","Maximum drawdown"],[x_fmt(var,prefix="₹"),x_fmt(cvar,prefix="₹"),x_fmt(stats["Annual volatility (%)"],"%"),x_fmt(stats["Max drawdown (%)"],"%")]):col.metric(label,value)
+    for col,label,value in zip(cols,["Daily loss threshold (VaR)","Average loss beyond threshold","Annual volatility","Largest historical decline"],[x_fmt(var,prefix="₹"),x_fmt(cvar,prefix="₹"),x_fmt(stats["Annual volatility (%)"],"%"),x_fmt(stats["Max drawdown (%)"],"%")]):col.metric(label,value)
     st.caption("VaR is the selected empirical daily loss quantile; expected shortfall averages losses at or beyond it. Negative loss estimates imply gains at that quantile. Both are sample dependent, not maximum possible losses.")
     x_chart(go.Figure(go.Histogram(x=-portfolio*100,nbinsx=55)),"Historical daily loss distribution (%)")
     bm=x_history("^NSEI","5y"); betas=pd.Series(np.nan,index=symbols)
@@ -3967,7 +3988,7 @@ def render_risk_intelligence():
         if len(rr)>30 and bv>0:betas=rr[symbols].apply(lambda x:x.cov(rr.Benchmark)/bv)
     cov=r.cov().to_numpy()*252; variance=float(weights@cov@weights); contrib=weights*(cov@weights)/variance if variance>0 else np.full(len(weights),np.nan)
     df=pd.DataFrame({"Ticker":symbols,"Allocation (%)":weights*100,"NIFTY beta":betas.reindex(symbols).values,"Variance contribution (%)":contrib*100,"Shock impact (₹)":cap*weights*betas.reindex(symbols).values*shock})
-    _full_table(df,hide_index=True); st.metric("Estimated portfolio market shock impact",x_fmt(df["Shock impact (₹)"].sum(min_count=len(df)),prefix="₹"))
+    _full_table(df,hide_index=True); st.metric("Estimated impact of market change",x_fmt(df["Shock impact (₹)"].sum(min_count=len(df)),prefix="₹"))
     st.caption("Linear beta stress scenario; ignores idiosyncratic shocks, changing correlations and liquidity. No probability is implied.")
     x_chart(go.Figure(go.Heatmap(z=r.corr(),x=symbols,y=symbols,zmin=-1,zmax=1,colorscale="RdBu")),"Return correlation")
     x_line(((1+portfolio).cumprod()/(1+portfolio).cumprod().cummax().clip(lower=1)-1).mul(100).to_frame("Drawdown"),"Portfolio drawdown","%")
@@ -3984,10 +4005,10 @@ def x_world_bank(code):
 
 
 def render_macro_intelligence():
-    x_header("Macro Intelligence","Market based macro signals, annual economic indicators and cross asset relationships.")
+    x_header("Macro Intelligence","Explore inflation, GDP, exchange rates, commodities and global markets.")
     symbols={"India VIX":"^INDIAVIX","USD/INR":"INR=X","WTI crude":"CL=F","US 10Y yield":"^TNX","Gold":"GC=F","Copper":"HG=F","US Dollar Index":"DX-Y.NYB","S&P 500":"^GSPC","NIFTY 50":"^NSEI","NIFTY Bank":"^NSEBANK"}
-    picks=st.multiselect("Macro series",list(symbols),default=["USD/INR","WTI crude","India VIX","NIFTY 50"],key="macro_picks")
-    if st.button("Load macro market data",type="primary",key="macro_run") or st.session_state.get("macro_sig")==tuple(picks):
+    picks=st.multiselect("Economic and market indicators",list(symbols),default=["USD/INR","WTI crude","India VIX","NIFTY 50"],key="macro_picks")
+    if st.button("Show market data",type="primary",key="macro_run") or st.session_state.get("macro_sig")==tuple(picks):
         st.session_state.macro_sig=tuple(picks); rows=[]; series={}
         for name in picks:
             h=x_history(symbols[name],"5y",False)
@@ -4007,9 +4028,9 @@ def render_macro_intelligence():
                 joint=pd.concat([eq,values.pct_change()],axis=1).dropna(); v=joint.iloc[:,1].var()
                 if len(joint)>30 and v>0:bet.append({"Factor":name,"Univariate NIFTY sensitivity":joint.iloc[:,0].cov(joint.iloc[:,1])/v,"Observations":len(joint)})
             if bet:_full_table(pd.DataFrame(bet),hide_index=True)
-    st.markdown("### India economic fundamentals")
+    st.markdown("### Indian economy")
     codes={"Real GDP growth (%)":"NY.GDP.MKTP.KD.ZG","Consumer price inflation (%)":"FP.CPI.TOTL.ZG","Real interest rate (%)":"FR.INR.RINR"}
-    if st.button("Load annual World Bank indicators",key="macro_wb") or st.session_state.get("wb_loaded"):
+    if st.button("Show GDP, inflation and interest rates",key="macro_wb") or st.session_state.get("wb_loaded"):
         st.session_state.wb_loaded=True
         for label,code in codes.items():
             series=x_world_bank(code)
@@ -4023,9 +4044,9 @@ def render_macro_intelligence():
 
 
 def x_market_workspace():
-    st.markdown("### Market Intelligence")
+    st.markdown("### Market today")
     st.caption("Market coverage is based on the selected research universe, not every NSE listing.")
-    if st.button("Load market dashboard",type="secondary",key="home_market_run"):st.session_state.home_market_loaded=True
+    if st.button("Show market data",type="secondary",key="home_market_run"):st.session_state.home_market_loaded=True
     if not st.session_state.get("home_market_loaded"):return
     idx={"NIFTY 50":"^NSEI","SENSEX":"^BSESN","NIFTY Bank":"^NSEBANK","S&P 500":"^GSPC","NASDAQ":"^IXIC"}
     chosen=st.selectbox("Index history",list(idx),key="home_market_index"); period=st.selectbox("Index period",["1mo","1y","5y","max"],index=2,key="home_market_period")
@@ -4035,8 +4056,8 @@ def x_market_workspace():
         c.metric(name,x_fmt(h.Close.iloc[-1]) if len(h) else "Unavailable",x_fmt((h.Close.iloc[-1]/h.Close.iloc[-2]-1)*100,"%") if len(h)>1 else None)
     h=x_history(idx[chosen],period,False)
     if not h.empty:x_line(h[["Close"]],chosen+" historical levels","Index points")
-    universe=st.multiselect("Market movers universe",available_tickers,default=[s for s in COMPANY_DIRECTORY if s in available_tickers][:15],key="home_market_scope")
-    if st.button("Load movers, sector breadth and heatmap",key="home_breadth") and universe:st.session_state.home_market_data=x_universe(tuple(universe))
+    universe=st.multiselect("Choose stocks to track",available_tickers,default=[s for s in COMPANY_DIRECTORY if s in available_tickers][:15],key="home_market_scope")
+    if st.button("Show top movers and sector performance",key="home_breadth") and universe:st.session_state.home_market_data=x_universe(tuple(universe))
     df=st.session_state.get("home_market_data",pd.DataFrame())
     if not df.empty:
         live=df[df.Ticker.isin(universe)].dropna(subset=["Daily change (%)"]); up=(live["Daily change (%)"]>0).sum(); down=(live["Daily change (%)"]<0).sum()
@@ -4079,18 +4100,18 @@ def x_report_pdf(title,evidence,notes):
 
 
 def render_research_reports():
-    x_header("Research Reports","Generate a documented company profile, financial review, valuation and risk snapshot.")
-    s=x_ticker("report"); notes=st.text_area("Your research observations (optional)",key="report_notes")
-    if st.button("Retrieve company evidence",type="primary",key="report_run") or st.session_state.get("report_sym")==s:
+    x_header("Research Reports","Create a company report with financials, valuation and risk information.")
+    s=x_ticker("report"); notes=st.text_area("Your notes (optional)",key="report_notes")
+    if st.button("Load company information",type="primary",key="report_run") or st.session_state.get("report_sym")==s:
         st.session_state.report_sym=s; evidence,bundle=x_evidence(s)
         p=x_history(s,"5y"); r=p.Close.pct_change().dropna() if not p.empty else pd.Series(dtype=float); evidence["Historical risk and performance (adjusted prices)"]=x_stats(r)
         st.markdown("### Company snapshot"); _full_table(pd.DataFrame(list(evidence["Snapshot"].items()),columns=["Metric","Value"]),hide_index=True)
         st.write(evidence["Business description"])
-        st.markdown("### DCF valuation assumptions"); dcf=x_dcf_ui(s,bundle,"report_dcf");evidence["Illustrative DCF value per share (INR)"]=dcf
+        st.markdown("### Estimated company value (DCF)"); dcf=x_dcf_ui(s,bundle,"report_dcf");evidence["Illustrative DCF value per share (INR)"]=dcf
         peers=[t for t in available_tickers if t!=s and (trained_tickers.get(t,{}).get("sector") or DEFAULT_SECTOR_MAP.get(t))==(trained_tickers.get(s,{}).get("sector") or DEFAULT_SECTOR_MAP.get(s))][:4]
-        if peers and st.checkbox("Include peer valuation context",key="report_peers"):
+        if peers and st.checkbox("Include similar companies",key="report_peers"):
             peers_df=x_universe(tuple(peers));evidence["Peer valuation (trailing P/E)"]={r.Ticker:x_num(r["P/E"]) for _,r in peers_df.iterrows()}
-        if st.checkbox("Include regime model estimates",key="report_model"):
+        if st.checkbox("Include price forecasts",key="report_model"):
             res=run_comparative_analysis([s],trained_tickers,fetch_live_macro_signals(),horizon_days=252,paths_count=1200); df=res["table"]
             if not df.empty:evidence["Regime model outputs (estimates)"]={str(k):v for k,v in df.iloc[0].items()}
         evidence["Researcher notes"]=notes; methodology="Figures sourced from Yahoo Finance, may be delayed or missing. Statements in reported currency and units. DCF and regime projections are illustrative, not investment recommendations. No independent audit of source financial data."
@@ -4101,15 +4122,15 @@ def render_research_reports():
 
 
 def render_equitas_ai():
-    x_header("EQUITAS AI","Evidence grounded company research assistant. Optional language model connection; local evidence mode needs no API key.")
-    s=x_ticker("ai"); topic=st.selectbox("Research focus",["Company overview","Valuation","Financial performance","Risk","News and sentiment","Forecast"],key="ai_topic")
-    q=st.text_area("Ask a research question (answered by API mode)",key="ai_query",placeholder="What does the company's valuation tell me about its historical earnings?")
-    provider=st.radio("Response mode",["Local evidence summary","OpenAI API"],horizontal=True,key="ai_provider")
-    api_key=""; model="gpt-4.1-mini"
+    x_header("EQUITAS AI","Find company information for free, or connect an AI service to ask your own questions.")
+    s=x_ticker("ai"); topic=st.selectbox("What do you want to research?",["Company overview","Valuation","Financial performance","Risk","News and sentiment","Forecast"],key="ai_topic")
+    provider=st.radio("How would you like to research?",["Local evidence summary","OpenAI API"],horizontal=True,key="ai_provider",format_func=lambda v: {"Local evidence summary":"Company facts (free)","OpenAI API":"Ask AI (requires API key)"}[v])
+    api_key=""; model="gpt-4.1-mini"; q=""
     if provider=="OpenAI API":
+        q=st.text_area("Your question",key="ai_query",placeholder="What does the company's valuation tell me?")
         api_key=st.text_input("OpenAI API key (not stored in exported files)",type="password",key="ai_key"); model=st.text_input("API model ID",value=model,key="ai_model")
         st.caption("The selected evidence and question will be sent to the API when you click Run. API charges may apply.")
-    if not st.button("Run research assistant",type="primary",key="ai_run"):return
+    if not st.button("Show research",type="primary",key="ai_run"):return
     evidence,bundle=x_evidence(s)
     if topic=="Risk":
         h=x_history(s,"5y");evidence["Historical risk"]=x_stats(h.Close.pct_change().dropna()) if not h.empty else {}
@@ -4136,14 +4157,14 @@ def render_equitas_ai():
             with urlopen(req,timeout=45) as resp: result=json.load(resp)
             st.markdown(result["choices"][0]["message"]["content"])
         except Exception as e:st.error("API request failed. Check key, model access and network. "+type(e).__name__)
-    with st.expander("Retrieved evidence and source"):st.json(x_json_safe(evidence))
+    with st.expander("Data and sources"):st.json(x_json_safe(evidence))
 
 
 def render_extended_comparison():
-    st.markdown("### Fundamental and industry comparison")
+    st.markdown("### Compare company finances")
     symbols=st.session_state.get("comp_basket_ms",[])
     if len(symbols)<2:return
-    if st.button("Load comparative fundamentals",key="comp_fund_run") or st.session_state.get("comp_fund_sig")==tuple(symbols):
+    if st.button("Compare financials",key="comp_fund_run") or st.session_state.get("comp_fund_sig")==tuple(symbols):
         st.session_state.comp_fund_sig=tuple(symbols); df=x_universe(tuple(symbols)); _full_table(df,hide_index=True,comparison=True);x_download(df,"comparison_fundamentals","comp_fund_csv")
         for name,key,rows in [("Income statement","income_stmt",["Total Revenue","EBITDA","Net Income"]),("Balance sheet","balance_sheet",["Total Assets","Total Debt","Stockholders Equity"]),("Cash flow","cashflow",["Operating Cash Flow","Free Cash Flow"])]:
             out=[]
@@ -4151,7 +4172,7 @@ def render_extended_comparison():
                 b=fetch_stock_deep_fundamentals(s); f=b[key]; v={"Ticker":s,"Period":str(f.columns.max())[:10] if not f.empty else "Unavailable","Currency":b["info"].get("financialCurrency","Unknown")};v.update({r:x_num(_get_latest_val(f,[r]))/1e7 for r in rows});out.append(v)
             st.markdown("#### "+name+" (crores of reported currency)");_full_table(pd.DataFrame(out),hide_index=True,comparison=True)
         st.caption("Compare fiscal periods and reporting currencies before interpreting absolute figures.")
-        st.markdown("#### Sector benchmark index levels")
+        st.markdown("#### Industry index prices")
         benchmarks=list(dict.fromkeys(trained_tickers.get(t,{}).get("sector") or DEFAULT_SECTOR_MAP.get(t,"^NSEI") for t in symbols))
         for bench in benchmarks:
             h=x_history(bench,"5y",False)
@@ -4161,38 +4182,58 @@ def render_extended_comparison():
 
 
 def render_expansion_nav():
-    st.markdown(EQ_STYLE,unsafe_allow_html=True)
-    st.markdown('''<style>
+    st.markdown(EQ_STYLE, unsafe_allow_html=True)
+    st.markdown("""<style>
     .st-key-equitas_nav {padding:0.35rem 0!important;}
-    .eq-expand-card {border:1px solid light-dark(#dbe2ec,#293448);border-radius:12px;padding:18px;min-height:112px;background:light-dark(#fff,#101827);line-height:1.65}
-    .eq-expand-card b {font-family:Georgia,serif;font-size:1.06rem;display:block;margin-bottom:8px}
-    </style>''',unsafe_allow_html=True)
+    .st-key-equitas_nav button {font-size:13px!important;min-height:40px!important;}
+    .eq-simple-tool {min-height:64px;line-height:1.55;color:light-dark(#334155,#cbd5e1);font-size:13px;padding:2px 0 8px;}
+    .eq-simple-tool b {display:block;font-size:15px;color:light-dark(#14213a,#f8fafc);margin-bottom:4px;}
+    .eqmodule {min-height:190px;}
+    .eqmodule .mod-copy {margin:14px 0!important;}
+    .eqmodule .eqfeatures {grid-template-columns:1fr!important;gap:5px;}
+    </style>""", unsafe_allow_html=True)
     with st.container(key="equitas_nav"):
-        cols=st.columns([1.15,1,1,1,1.15])
-        with cols[0]:st.markdown('<div style="font:bold 24px Georgia;color:light-dark(#6843be,#a78bfa)">EQUITAS</div><div style="font-size:10px;color:light-dark(#52647b,#aab8cc)">EQUITY INTELLIGENCE PLATFORM</div>',unsafe_allow_html=True)
-        for i,name in enumerate(PAGES[:4]):
-            with cols[i+1]:st.button(name,key=f"top_nav_{i}",type="primary" if st.session_state.active_page==name else "secondary",use_container_width=True,on_click=x_go,args=(name,))
-    with st.container(key="eq_more_nav"):
-        # One compact research menu row. The selected page is indicated in its group.
-        groups=[("Portfolio & Risk",["Portfolio Lab","Risk Intelligence"]),("Discover & Monitor",["Equity Screener","Watchlist"]),("Research & Macro",["Research Reports","Macro Intelligence"]),("Strategy & AI",["Strategy Lab","EQUITAS AI"])]
-        cols=st.columns(4)
-        for c,(label,pages) in zip(cols,groups):
-            with c:
-                with st.popover(st.session_state.active_page if st.session_state.active_page in pages else label,use_container_width=True):
+        cols = st.columns([1.35, .85, .85, .85, .95, .95, 1.25], gap="small")
+        with cols[0]:
+            st.markdown('<div style="font:bold 24px Georgia;color:light-dark(#6843be,#a78bfa)">EQUITAS</div><div style="font-size:10px;color:light-dark(#52647b,#aab8cc)">STOCK RESEARCH &amp; ANALYSIS</div>', unsafe_allow_html=True)
+        primary = ["Market Overview", "Equity Research", "Comparative Analytics", "Regime Intelligence", "Portfolio Lab"]
+        for i, page in enumerate(primary):
+            with cols[i+1]:
+                st.button(PAGE_LABELS[page], key=f"simple_nav_{i}", type="primary" if st.session_state.active_page == page else "secondary", use_container_width=True, on_click=x_go, args=(page,))
+        with cols[-1]:
+            active = st.session_state.active_page
+            with st.popover(PAGE_LABELS.get(active, "More") if active not in primary else "More", use_container_width=True):
+                for group, pages in TOOL_GROUPS:
+                    st.caption(group)
                     for page in pages:
-                        st.button(page,key="nav_extra_"+page,type="primary" if st.session_state.active_page==page else "secondary",use_container_width=True,on_click=x_go,args=(page,))
+                        st.button(PAGE_LABELS[page], key="simple_more_"+page, type="primary" if active == page else "secondary", use_container_width=True, on_click=x_go, args=(page,))
 
 
 def render_extra_home():
-    st.markdown("### Explore more research workspaces")
-    st.caption("Eight additional environments for portfolio management, discovery, valuation, macroeconomics and quantitative research.")
-    for start in range(0,len(MODULES),4):
-        cols=st.columns(4)
-        for c,(name,desc,color) in zip(cols,MODULES[start:start+4]):
-            with c:
-                st.markdown(f'<div class="eq-expand-card" style="border-top:3px solid {color}"><b>{escape(name)}</b>{escape(desc)}</div>',unsafe_allow_html=True)
-                st.button("Open "+name,key="home_extra_"+name,use_container_width=True,on_click=x_go,args=(name,))
-    x_market_workspace()
+    with st.expander("Market today: indices, top movers and news", expanded=False):
+        x_market_workspace()
+    st.markdown("### More tools")
+    st.caption("Find stocks, build a portfolio or explore additional research tools.")
+    descriptions = {
+        "Portfolio Lab": "Build a portfolio and explore its returns and risk.",
+        "Equity Screener": "Find stocks that match your criteria.",
+        "Watchlist": "Follow the companies you care about.",
+        "Risk Intelligence": "Estimate how much an investment could lose.",
+        "Strategy Lab": "See how investing rules worked in the past.",
+        "Macro Intelligence": "Explore inflation, currencies and global markets.",
+        "Research Reports": "Create and download a company report.",
+        "EQUITAS AI": "Explore company facts or ask a research question.",
+    }
+    with st.expander("Browse all tools", expanded=False):
+        groups = [("Build and test investments", ["Portfolio Lab", "Risk Intelligence", "Strategy Lab"]),
+                  ("Find and follow stocks", ["Equity Screener", "Watchlist"]),
+                  ("Research and information", ["Macro Intelligence", "Research Reports", "EQUITAS AI"])]
+        for col, (group, pages) in zip(st.columns(3), groups):
+            with col:
+                st.markdown("**" + group + "**")
+                for page in pages:
+                    st.button(PAGE_LABELS[page], key="home_simple_"+page, use_container_width=True, on_click=x_go, args=(page,))
+                    st.caption(descriptions[page])
 
 
 def x_regime_validation(panel, horizon=21, windows=8):
@@ -4213,10 +4254,9 @@ def x_regime_validation(panel, horizon=21, windows=8):
 
 
 def render_regime_extensions():
-    st.markdown("### Regime diagnostics and scenario laboratory")
     sym=st.session_state.active_ticker; cal=trained_tickers.get(sym,{}); sector=cal.get("sector") or DEFAULT_SECTOR_MAP.get(sym,"^NSEI")
     st.caption("The legacy December 2025 audit uses the uploaded calibration snapshot. Unless its training end date predates the cutoff, it is a retrospective reconstruction, not a verified out of sample forecast.")
-    if st.button("Load regime diagnostics",key="reg_diag") or st.session_state.get("reg_diag_sym")==sym:
+    if st.button("Show market conditions and scenarios",key="reg_diag") or st.session_state.get("reg_diag_sym")==sym:
         st.session_state.reg_diag_sym=sym; panel=load_history_panel(sym,sector)
         if len(panel)<60:st.info("Insufficient history.");return
         rr=panel.stock_ret; threshold=rr.rolling(126,min_periods=60).quantile(.15).shift(1); mask=(rr<=threshold)&threshold.notna(); fig=go.Figure(go.Scatter(x=panel.index,y=panel.stock,name="Adjusted close",mode="lines"));fig.add_trace(go.Scatter(x=panel.index[mask],y=panel.stock[mask],name="Lower-tail stress observations",mode="markers",marker=dict(color="#d83c59",size=5)));x_chart(fig,"Historical stress markers (rolling return threshold)",True)
@@ -4229,13 +4269,13 @@ def render_regime_extensions():
         for v,n in zip(qs,["10th percentile","Median","90th percentile"]):fig.add_trace(go.Scatter(x=np.arange(horizon+1),y=v,name=n))
         fig.update_yaxes(title="Simulated price (₹)");x_chart(fig,scenario+" scenario")
         st.caption("Illustrative scenario overrides initial stress probability and annual drift, not a prediction of an actual crash.")
-    if st.button("Run rolling-origin model validation",key="reg_validation"):
+    if st.button("Check model accuracy over past periods",key="reg_validation"):
         df=x_regime_validation(load_history_panel(sym,sector));st.session_state.reg_valid=(sym,df)
     item=st.session_state.get("reg_valid")
     if item and item[0]==sym:
         df=item[1]
         if df.empty:st.info("Not enough history for validation.");return
-        a,b,c=st.columns(3);a.metric("80% band coverage",x_fmt(df["Inside band"].mean()*100,"%"));b.metric("Mean absolute percentage error",x_fmt(df["Absolute error (%)"].mean(),"%"));c.metric("Flat-price benchmark error",x_fmt(df["Flat benchmark error (%)"].mean(),"%"));_full_table(df,hide_index=True)
+        a,b,c=st.columns(3);a.metric("Actual prices inside 80% range",x_fmt(df["Inside band"].mean()*100,"%"));b.metric("Average forecast error",x_fmt(df["Absolute error (%)"].mean(),"%"));c.metric("Error if price stays unchanged",x_fmt(df["Flat benchmark error (%)"].mean(),"%"));_full_table(df,hide_index=True)
         st.caption("21 trading session forecasts, rolling non-overlapping evaluation windows. Parameters are re-estimated from past observations only, with a simple lower-tail state definition; this tests a related regime model, not the exact externally calibrated snapshot.")
         x_download(df,"regime_validation","reg_valid_csv")
 
@@ -4293,7 +4333,8 @@ elif route == "Equity Research":
     render_stock_deep_dive_page()
 elif route == "Regime Intelligence":
     render_og_studio_page()
-    render_regime_extensions()
+    with st.expander("Advanced forecast checks and scenarios", expanded=False):
+        render_regime_extensions()
 elif route == "Comparative Analytics":
     render_comparative_analysis_page()
 else:
