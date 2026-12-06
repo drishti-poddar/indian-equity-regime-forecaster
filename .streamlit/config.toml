@@ -1,0 +1,17 @@
+# Save as .streamlit/config.toml in the same repository as app.py.
+# Both native Light and Dark selections remain available.
+[theme.light]
+primaryColor = "#6843be"
+backgroundColor = "#f4f7fb"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#14213a"
+borderColor = "#cbd5e1"
+showWidgetBorder = true
+
+[theme.dark]
+primaryColor = "#8b6ce8"
+backgroundColor = "#050811"
+secondaryBackgroundColor = "#101827"
+textColor = "#f8fafc"
+borderColor = "#334155"
+showWidgetBorder = true
