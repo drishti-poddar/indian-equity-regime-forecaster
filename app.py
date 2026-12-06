@@ -1366,6 +1366,7 @@ def render_inline_stock_picker(key_prefix: str) -> tuple[str, str, dict]:
 
 
 def render_home_page():
+  st.markdown('<style>\n.eqhero h1 a, .eqhero h1 [data-testid="stHeaderActionElements"],\n.eqhero [data-testid="stHeaderActionElements"] {display:none!important;}\n</style>', unsafe_allow_html=True)
   bench = fetch_benchmark_snapshot()
   n_val = bench["nifty"]["val"]
   n_chg = bench["nifty"]["chg"]
@@ -1583,7 +1584,7 @@ def _build_formatted_statement_table(
 
 
 PLOT_CONFIG = {"scrollZoom": True, "displayModeBar": True, "displaylogo": False,
-               "doubleClick": "reset+autosize", "responsive": True}
+               "doubleClick": "reset", "responsive": True}
 PRICE_PERIODS = {"1D": "5d", "5D": "5d", "1M": "1mo", "3M": "3mo",
                  "6M": "6mo", "1Y": "1y", "3Y": "5y", "5Y": "5y", "MAX": "max"}
 INTERVAL_NAMES = {"1 Minute": "1m", "5 Minutes": "5m", "15 Minutes": "15m",
@@ -1591,22 +1592,33 @@ INTERVAL_NAMES = {"1 Minute": "1m", "5 Minutes": "5m", "15 Minutes": "15m",
                   "Weekly": "1wk", "Monthly": "1mo"}
 
 
-def _price_controls(prefix, default="1Y"):
-  choices = list(PRICE_PERIODS) + ["Specific day"]
+def _price_controls(prefix, default="5Y"):
+  choices = list(PRICE_PERIODS) + ["Custom dates", "Specific day"]
   a, b = st.columns([1.7, 1])
   with a:
-    view = st.selectbox("Price timeframe", choices, index=choices.index(default), key=prefix+"_period")
+    view = st.selectbox("Price timeframe", choices, index=choices.index(default), key=prefix+"_period_v2")
   today = pd.Timestamp.now(tz="Asia/Kolkata").date()
   day = hours = None
   if view == "Specific day":
     default_day = (pd.Timestamp(today) - pd.offsets.BDay(1)).date() if today.weekday() >= 5 else today
     day = st.date_input("Trading date (IST)", value=default_day, min_value=today-timedelta(days=59), max_value=today, key=prefix+"_day")
     interval_opts = (["1 Minute"] if (today-day).days <= 6 else []) + ["5 Minutes", "15 Minutes", "30 Minutes", "1 Hour"]
-    hours = st.slider("Trading hours (IST)", value=(clock_time(9,15),clock_time(15,30)), min_value=clock_time(9,15), max_value=clock_time(15,30), step=timedelta(minutes=15), format="HH:mm", key=prefix+"_hours")
+    hours = st.slider("Trading hours (IST)", value=(clock_time(9,15),clock_time(15,30)), min_value=clock_time(9,15), max_value=clock_time(15,30), step=timedelta(minutes=5), format="HH:mm", key=prefix+"_hours")
+  elif view == "Custom dates":
+    start_default = (pd.Timestamp(today) - pd.DateOffset(years=5)).date()
+    d1, d2 = st.columns(2)
+    with d1:
+      date_start = st.date_input("From date (IST)", value=start_default, min_value=datetime(1900,1,1).date(), max_value=today, key=prefix+"_start")
+    with d2:
+      date_end = st.date_input("Through date (IST)", value=today, min_value=datetime(1900,1,1).date(), max_value=today, key=prefix+"_end")
+    day = (date_start, date_end)
+    if date_start > date_end:
+      st.warning("The start date must be on or before the end date.")
+    interval_opts = ["Daily", "Weekly", "Monthly"]
   elif view in ("1D", "5D"):
     interval_opts = ["1 Minute", "5 Minutes", "15 Minutes", "30 Minutes", "1 Hour"]
   elif view == "1M":
-    interval_opts = ["15 Minutes", "30 Minutes", "1 Hour", "Daily"]
+    interval_opts = ["Daily", "15 Minutes", "30 Minutes", "1 Hour"]
   else:
     interval_opts = ["Daily", "Weekly", "Monthly"]
   with b:
@@ -1622,6 +1634,12 @@ def _price_window(ticker, settings):
     df = fetch_ohlcv_history(ticker, interval=interval, start=start, end=end)
     if not df.empty:
       df = df.between_time(hours[0], hours[1])
+  elif view == "Custom dates":
+    if day[0] > day[1]:
+      return pd.DataFrame(columns=["Open", "High", "Low", "Close", "Volume"])
+    start = pd.Timestamp(day[0]).tz_localize("Asia/Kolkata")
+    end = pd.Timestamp(day[1]).tz_localize("Asia/Kolkata") + pd.Timedelta(days=1)
+    df = fetch_ohlcv_history(ticker, interval=interval, start=start, end=end)
   else:
     df = fetch_ohlcv_history(ticker, period=PRICE_PERIODS[view], interval=interval)
     if view == "1D" and not df.empty:
@@ -1631,24 +1649,53 @@ def _price_window(ticker, settings):
   return df
 
 
-def _time_chart(fig, settings, axis="xaxis", revision=None):
-  view, interval, _, _ = settings
+def _time_chart(fig, settings=None, axis="xaxis", revision=None, lock_price_axis=True):
+  """Use only the main chart; native Streamlit controls choose the data window.
+
+  Bound the time axis to real observations so panning and zooming cannot
+  introduce long blank spans. A fixed price axis prevents zooming one stock
+  out of the chart when comparing equities with very different share prices.
+  """
+  interval = settings[1] if settings is not None else "1d"
   intraday = interval in {"1m", "5m", "15m", "30m", "60m"}
+  # Remove controls inside the figure that can collide with its title or legend.
   fig.update_layout(dragmode="zoom", hovermode="x unified", uirevision=revision)
-  fig.update_xaxes(type="date", fixedrange=False, hoverformat="%d %b %Y, %H:%M IST" if intraday else "%d %b %Y")
-  fig.update_yaxes(fixedrange=False)
-  # Date slider changes the visible time window, not the web page scale.
-  buttons = ([dict(count=1,step="hour",stepmode="backward",label="1h"),dict(count=1,step="day",stepmode="backward",label="1D")] if intraday else [dict(count=n,step="month",stepmode="backward",label=f"{n}M") for n in (1,3,6)])
-  buttons.append(dict(step="all",label="All"))
-  fig.layout[axis].update(rangeslider=dict(visible=True, thickness=0.08))
-  fig.layout.xaxis.update(rangeselector=dict(buttons=buttons, y=1.12))
+  fig.update_xaxes(type="date", fixedrange=False, rangeslider=dict(visible=False),
+                   rangeselector=dict(visible=False),
+                   hoverformat="%d %b %Y, %H:%M IST" if intraday else "%d %b %Y")
+  fig.update_yaxes(fixedrange=lock_price_axis, autorange=True)
+  dates = []
+  for trace in fig.data:
+    if getattr(trace, "x", None) is None:
+      continue
+    x = pd.to_datetime(trace.x, errors="coerce")
+    x = pd.DatetimeIndex(x).dropna()
+    if not x.empty:
+      dates.extend([x.min(), x.max()])
+  if dates:
+    first, last = min(dates), max(dates)
+    if first == last:
+      half = pd.Timedelta(minutes=1) if intraday else pd.Timedelta(hours=12)
+      first, last = first-half, last+half
+    lo, hi = first.isoformat(), last.isoformat()
+    fig.update_xaxes(range=[lo,hi], autorange=False)
+    # Axis bounds are supported by modern Plotly. Keep older versions usable.
+    try:
+      fig.update_xaxes(minallowed=lo, maxallowed=hi,
+                       autorangeoptions=dict(minallowed=lo, maxallowed=hi))
+    except ValueError:
+      pass
   if intraday:
     fig.update_xaxes(tickformatstops=[dict(dtickrange=[None, 86400000],value="%H:%M"),dict(dtickrange=[86400000,None],value="%d %b")])
+  # The modebar stays above the plot. A horizontal legend has its own room.
+  fig.update_layout(legend=dict(orientation="h", yanchor="bottom", y=1.02,
+                               xanchor="left", x=0),
+                    margin=dict(l=15,r=18,t=82,b=48))
   return fig
 
 
 def _show_price_note(settings):
-  st.caption("Yahoo Finance quoted prices in INR (not rebased or dividend adjusted). Times are IST. Quotes can be delayed; intraday history is limited by the data provider. Drag across the chart to zoom, use the range slider or wheel over the plot, and double click to reset.")
+  st.caption("Yahoo Finance quoted prices in INR, without dividend adjustment or rebasing. Drag horizontally or scroll over the plot to zoom the time axis. Double click to reset. Select MAX for all available history, Custom dates for any historical window, or Specific day for recent intraday prices. Quotes may be delayed.")
 
 
 def _full_table(data, hide_index=False, comparison=False, **kwargs):
@@ -2085,8 +2132,6 @@ def render_stock_deep_dive_page():
                 y=df_view["Close"],
                 mode="lines",
                 line=dict(color="#0d9488", width=2.3),
-                fill="tozeroy",
-                fillcolor="rgba(45, 212, 191, 0.08)",
                 customdata=np.stack(
                     [
                         df_view["Open"],
@@ -3240,7 +3285,7 @@ def render_og_studio_page():
   mode_choice = st.radio(
       "Select View",
       [
-          "Last Year vs. Present",
+          "Historical Share Prices",
           "2025 Prediction vs. 2026 Reality",
           "Present vs. Next Year",
       ],
@@ -3249,15 +3294,15 @@ def render_og_studio_page():
   )
 
   fig = go.Figure()
-  if mode_choice == "Last Year vs. Present":
+  if mode_choice == "Historical Share Prices":
     settings = _price_controls("og_price")
     _show_price_note(settings)
     actual = _price_window(ticker, settings)
     if actual.empty:
       st.warning("Quoted data is unavailable for the selected period.")
     else:
-      fig.add_trace(go.Scatter(x=actual.index, y=actual["Close"], mode="lines", line=dict(color="#0d9488", width=2.4), name=f"{ticker} Actual", hovertemplate="₹%{y:,.2f}<extra>%{fullData.name}</extra>"))
-    fig.update_layout(title=f"{ticker} | Actual quoted share price (₹)")
+      fig.add_trace(go.Scatter(x=actual.index, y=actual["Close"], mode="lines" if len(actual)>1 else "markers", line=dict(color="#0d9488", width=2.4), name=f"{ticker} Actual", hovertemplate="₹%{y:,.2f}<extra>%{fullData.name}</extra>"))
+    st.markdown(f"#### {ticker} | Actual quoted share price (₹)")
     _time_chart(fig, settings, revision=str((ticker,settings)))
   elif mode_choice == "2025 Prediction vs. 2026 Reality":
     audit = compute_past_2025_to_2026_audit(clean, cal, spot)
@@ -3311,9 +3356,7 @@ def render_og_studio_page():
           """,
           unsafe_allow_html=True,
       )
-    fig.update_layout(
-        title=f"{ticker} — Dec 2025 Regime Forecast vs. Realized Trajectory"
-    )
+    st.markdown(f"#### {ticker} | Dec 2025 Regime Forecast vs. Realized Trajectory")
   else:
     hist_tail = clean["stock"].tail(126).copy()
     hist_tail.iloc[-1] = spot
@@ -3356,18 +3399,18 @@ def render_og_studio_page():
             name="Median Regime Forecast",
         )
     )
-    fig.update_layout(
-        title=f"{ticker} — {horizon_days}-Day Regime-Switching Monte Carlo Projection"
-    )
+    st.markdown(f"#### {ticker} | {horizon_days} Trading Day Regime Forecast")
 
   fig.update_layout(
       height=430,
       paper_bgcolor="rgba(0,0,0,0)",
 
-      margin=dict(l=12, r=12, t=42, b=12),
+      margin=dict(l=12, r=12, t=82 if mode_choice == "Historical Share Prices" else 58, b=48),
       hovermode="x unified",
   )
   fig.update_yaxes(title_text="Price (₹)")
+  if mode_choice != "Historical Share Prices":
+    _time_chart(fig, revision=str((ticker, mode_choice, horizon_days)))
   st.plotly_chart(fig, use_container_width=True, theme="streamlit", config=PLOT_CONFIG)
 
   st.markdown("### Live Macro, Commodity & Sentiment Signals")
@@ -3459,16 +3502,18 @@ def render_comparative_analysis_page():
       if history.empty:
         missing.append(sym)
         continue
-      timestamps.append(f"{sym}: {history.index[-1]:%d %b %Y %H:%M}" if settings[1] not in {"1d","1wk","1mo"} else f"{sym}: {history.index[-1]:%d %b %Y}")
-      fig_h.add_trace(go.Scatter(x=history.index,y=history["Close"],mode="lines",connectgaps=False,line=dict(color=palette[i%len(palette)],width=2.2),name=sym,hovertemplate="₹%{y:,.2f}<extra>%{fullData.name}</extra>"))
+      date_format = "%d %b %Y %H:%M" if settings[1] not in {"1d","1wk","1mo"} else "%d %b %Y"
+      timestamps.append(f"{sym}: {history.index[0].strftime(date_format)} to {history.index[-1].strftime(date_format)}")
+      fig_h.add_trace(go.Scatter(x=history.index,y=history["Close"],mode="lines" if len(history)>1 else "markers",connectgaps=False,line=dict(color=palette[i%len(palette)],width=2.2),name=sym,hovertemplate="₹%{y:,.2f}<extra>%{fullData.name}</extra>"))
     if missing:
       st.warning("No quoted data for this selection: "+", ".join(missing))
     if fig_h.data:
-      fig_h.update_layout(title="Actual quoted share prices (₹)",height=510,paper_bgcolor="rgba(0,0,0,0)",margin=dict(l=15,r=15,t=82,b=25))
+      st.markdown("#### Actual quoted share prices (₹)")
+      fig_h.update_layout(height=510,paper_bgcolor="rgba(0,0,0,0)")
       fig_h.update_yaxes(title_text="Share price (₹)",tickprefix="₹",tickformat=",.2f")
       _time_chart(fig_h,settings,revision=str((tuple(selected_basket),settings)))
       st.plotly_chart(fig_h,use_container_width=True,theme="streamlit",config=PLOT_CONFIG)
-      st.caption("Latest available bar in the selected range (IST): "+" | ".join(timestamps))
+      st.caption("Available data coverage (IST): "+" | ".join(timestamps))
     else:
       st.info("No prices are available for this period. Select another trading date or interval.")
   with tab_fwd:
@@ -3477,8 +3522,9 @@ def render_comparative_analysis_page():
     for i,(sym,obj) in enumerate(series_map.items()):
       fig_f.add_trace(go.Scatter(x=obj["fwd_dates"],y=obj["fwd_p50"],mode="lines",line=dict(color=palette[i%len(palette)],width=2.3),name=f"{sym} Median",hovertemplate="₹%{y:,.2f}<extra>%{fullData.name}</extra>"))
     if fig_f.data:
-      fig_f.update_layout(title=f"{comp_horizon} trading day median regime forecast (₹)",height=480,paper_bgcolor="rgba(0,0,0,0)",hovermode="x unified",dragmode="zoom")
-      fig_f.update_xaxes(type="date",rangeslider=dict(visible=True,thickness=.08))
+      st.markdown(f"#### {comp_horizon} trading day median regime forecast (₹)")
+      fig_f.update_layout(height=480,paper_bgcolor="rgba(0,0,0,0)")
+      _time_chart(fig_f, revision=str((tuple(selected_basket),comp_horizon,"forecast")))
       fig_f.update_yaxes(title_text="Projected share price (₹)",tickprefix="₹")
       st.plotly_chart(fig_f,use_container_width=True,theme="streamlit",config=PLOT_CONFIG)
     else:
