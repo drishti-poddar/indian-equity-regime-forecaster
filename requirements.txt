@@ -1,8 +1,6 @@
-streamlit>=1.45,<2
-pandas>=2.0,<3
-numpy>=1.24,<3
-plotly>=5.18,<7
-yfinance>=0.2.54
-feedparser>=6.0,<7
-vaderSentiment>=3.3.2,<4
-reportlab>=4.0,<5
+streamlit>=1.56,<2
+plotly>=5.24,<8
+pandas>=2.2,<3
+numpy>=1.26,<3
+yfinance>=0.2.54,<2
+scikit-learn>=1.5,<2

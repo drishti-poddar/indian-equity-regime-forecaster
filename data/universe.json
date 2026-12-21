@@ -1,0 +1,330 @@
+{
+  "TCS.NS": {
+    "benchmark": "^CNXIT",
+    "sector": "Technology"
+  },
+  "INFY.NS": {
+    "benchmark": "^CNXIT",
+    "sector": "Technology"
+  },
+  "WIPRO.NS": {
+    "benchmark": "^CNXIT",
+    "sector": "Technology"
+  },
+  "HCLTECH.NS": {
+    "benchmark": "^CNXIT",
+    "sector": "Technology"
+  },
+  "TECHM.NS": {
+    "benchmark": "^CNXIT",
+    "sector": "Technology"
+  },
+  "HDFCBANK.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "ICICIBANK.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "SBIN.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "AXISBANK.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "KOTAKBANK.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "M&M.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "MARUTI.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "EICHERMOT.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "HEROMOTOCO.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "SUNPHARMA.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "CIPLA.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "DRREDDY.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "APOLLOHOSP.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "HINDUNILVR.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "ITC.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "NESTLEIND.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "TITAN.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "LEMONTREE.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "INDHOTEL.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "IRCTC.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "RELIANCE.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "NTPC.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "POWERGRID.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "TATASTEEL.NS": {
+    "benchmark": "^CNXMETAL",
+    "sector": "Metals"
+  },
+  "JSWSTEEL.NS": {
+    "benchmark": "^CNXMETAL",
+    "sector": "Metals"
+  },
+  "HINDALCO.NS": {
+    "benchmark": "^CNXMETAL",
+    "sector": "Metals"
+  },
+  "BHARTIARTL.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "BAJFINANCE.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "BAJAJFINSV.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "INDUSINDBK.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "BANKBARODA.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "PNB.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "AUBANK.NS": {
+    "benchmark": "^NSEBANK",
+    "sector": "Banking"
+  },
+  "CHOLAFIN.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "SHRIRAMFIN.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "BSE.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "ANGELONE.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "LT.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "ABB.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "SIEMENS.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "HAL.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "BEL.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "BHEL.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "CGPOWER.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "THERMAX.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "APLAPOLLO.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "ADANIPOWER.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "ADANIGREEN.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "ADANIPORTS.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "DIVISLAB.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "LUPIN.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "AUROPHARMA.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "TORNTPHARM.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "ALKEM.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "BIOCON.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "MAXHEALTH.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "FORTIS.NS": {
+    "benchmark": "^CNXPHARMA",
+    "sector": "Pharmaceuticals"
+  },
+  "ASIANPAINT.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "DMART.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "TRENT.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "BRITANNIA.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "DABUR.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "MARICO.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "GODREJCP.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "VBL.NS": {
+    "benchmark": "^CNXFMCG",
+    "sector": "Consumer staples"
+  },
+  "DLF.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "PRESTIGE.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "ASHOKLEY.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "APOLLOTYRE.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "MRF.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "BHARATFORG.NS": {
+    "benchmark": "^CNXAUTO",
+    "sector": "Automobiles"
+  },
+  "PIDILITIND.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "SRF.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "DEEPAKNTR.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "AARTIIND.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  },
+  "VEDL.NS": {
+    "benchmark": "^CNXMETAL",
+    "sector": "Metals"
+  },
+  "COALINDIA.NS": {
+    "benchmark": "^NSEI",
+    "sector": "Diversified"
+  }
+}

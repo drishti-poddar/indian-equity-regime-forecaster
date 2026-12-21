@@ -1,0 +1,15 @@
+ticker,horizon,reason
+LEMONTREE.NS,252,ValueError: insufficient purged selection/calibration/test observations
+IRCTC.NS,126,ValueError: insufficient purged selection/calibration/test observations
+IRCTC.NS,252,ValueError: insufficient usable history after horizon purge
+AUBANK.NS,252,ValueError: insufficient purged selection/calibration/test observations
+BSE.NS,252,ValueError: insufficient purged selection/calibration/test observations
+ANGELONE.NS,126,ValueError: insufficient initial training observations
+ANGELONE.NS,252,ValueError: insufficient usable history after horizon purge
+HAL.NS,252,ValueError: insufficient purged selection/calibration/test observations
+ADANIGREEN.NS,252,ValueError: insufficient purged selection/calibration/test observations
+ALKEM.NS,252,ValueError: insufficient purged selection/calibration/test observations
+MAXHEALTH.NS,126,ValueError: insufficient initial training observations
+MAXHEALTH.NS,252,ValueError: insufficient usable history after horizon purge
+DMART.NS,252,ValueError: insufficient purged selection/calibration/test observations
+VBL.NS,252,ValueError: insufficient purged selection/calibration/test observations
